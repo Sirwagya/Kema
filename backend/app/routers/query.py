@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from app.core.ratelimit import query_limit
 from app.db.session import get_db
 from app.schemas import ConversationTurn, QueryRequest, QueryResponse
 from app.services.llm import LlmError, get_llm
@@ -20,7 +21,7 @@ def _derive_title(question: str) -> str:
     return collapsed[:51].rstrip() + "…"
 
 
-@router.post("/query", response_model=QueryResponse)
+@router.post("/query", response_model=QueryResponse, dependencies=[Depends(query_limit)])
 def query(req: QueryRequest, db: Session = Depends(get_db)) -> QueryResponse:
     if req.thread_id and req.thread_id != "new":
         exists = db.execute(
