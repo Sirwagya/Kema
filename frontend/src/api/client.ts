@@ -10,6 +10,7 @@ import type {
   ChatThreadDetail,
   ChatThreadSummary,
   ConversationTurn,
+  Analytics,
   Doc,
   DocumentAudit,
   DocDetail,
@@ -192,6 +193,8 @@ export const api = {
 
   guardrailLog: (viewerRole: ViewerRole, limit = 50) =>
     get<GuardrailLogEntry[]>('/api/admin/guardrail-log', { limit: String(limit) }, viewerRole),
+
+  analytics: (viewerRole: ViewerRole) => get<Analytics>('/api/admin/analytics', {}, viewerRole),
 
   documentAudit: (viewerRole: ViewerRole, docId?: string) =>
     docId
