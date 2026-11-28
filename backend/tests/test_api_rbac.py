@@ -113,6 +113,9 @@ def test_catalog_access_queries_per_role():
 
 
 def test_document_edit_is_manager_only_and_rechunks():
+    from app.main import apply_schema
+
+    apply_schema()  # TestClient without a context manager skips the startup hook
     with SessionLocal() as db:
         row = db.execute(text("SELECT doc_id, title, body, status, visibility FROM documents ORDER BY doc_id LIMIT 1")).mappings().first()
     if row is None:
@@ -138,6 +141,11 @@ def test_document_edit_is_manager_only_and_rechunks():
             ).all()
         assert [c.body for c in chunks] == ["zzqx unique edited body"]
         assert {c.visibility for c in chunks} == {"Restricted"}
+        audit = client.get(f"/api/documents/{doc_id}/audit", headers={"X-Viewer-Role": "Manager"}).json()
+        assert audit[0]["changes"]["visibility"]["to"] == "Restricted"
+        assert "from_chars" in audit[0]["changes"]["body"]
+        assert client.get(f"/api/documents/{doc_id}/audit", headers={"X-Viewer-Role": "Staff"}).status_code == 403
+        assert client.get("/api/admin/document-audit", headers={"X-Viewer-Role": "Staff"}).status_code == 403
         # Staff can no longer read it.
         assert client.get(url, headers={"X-Viewer-Role": "Staff"}).status_code == 404
     finally:
@@ -146,3 +154,6 @@ def test_document_edit_is_manager_only_and_rechunks():
             json={"title": row["title"], "body": row["body"] or " ", "status": row["status"], "visibility": row["visibility"]},
             headers={"X-Viewer-Role": "Manager"},
         )
+        with SessionLocal() as db:
+            db.execute(text("DELETE FROM document_audit WHERE doc_id = :d"), {"d": doc_id})
+            db.commit()

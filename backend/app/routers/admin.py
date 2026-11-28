@@ -4,6 +4,7 @@ from sqlalchemy.orm import Session
 
 from app.db.session import get_db, require_manager
 from app.schemas import (
+    DocumentAuditOut,
     GuardrailLogEntryOut,
     ViewerRole,
 )
@@ -30,3 +31,15 @@ def guardrail_log(
         {"limit": limit},
     ).mappings()
     return [GuardrailLogEntryOut(**dict(r)) for r in rows]
+
+
+@router.get("/document-audit", response_model=list[DocumentAuditOut])
+def document_audit_log(
+    limit: int = Query(default=50, ge=1, le=200),
+    _manager: ViewerRole = Depends(require_manager),
+    db: Session = Depends(get_db),
+) -> list[DocumentAuditOut]:
+    rows = db.execute(
+        text("SELECT * FROM document_audit ORDER BY audit_id DESC LIMIT :limit"), {"limit": limit}
+    ).mappings()
+    return [DocumentAuditOut(**dict(r)) for r in rows]
