@@ -1,5 +1,7 @@
 // Thin client over the backend API. All visibility filtering and RBAC are
-// enforced server-side via X-Viewer-Role and explicit SQL predicates.
+// enforced server-side; a Bearer session token is authoritative for the role.
+
+import { clearStoredSession, currentToken, type Session } from '../context/RoleContext'
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/$/, '')
 
@@ -21,6 +23,20 @@ import type {
   ViewerRole,
 } from '../types'
 
+function authHeaders(headers: Record<string, string> = {}): Record<string, string> {
+  const token = currentToken()
+  if (token) headers['Authorization'] = `Bearer ${token}`
+  return headers
+}
+
+// An expired session should drop the user back to the login screen.
+function handleUnauthorized(res: Response) {
+  if (res.status === 401 && currentToken()) {
+    clearStoredSession()
+    window.location.reload()
+  }
+}
+
 async function get<T>(
   path: string,
   params: Record<string, string | undefined>,
@@ -33,12 +49,34 @@ async function get<T>(
   const query = qs.toString()
   const headers: Record<string, string> = {}
   if (viewerRole) headers['X-Viewer-Role'] = viewerRole
-  const res = await fetch(query ? `${API_BASE}${path}?${query}` : `${API_BASE}${path}`, { headers })
+  const res = await fetch(query ? `${API_BASE}${path}?${query}` : `${API_BASE}${path}`, {
+    headers: authHeaders(headers),
+  })
+  handleUnauthorized(res)
   if (!res.ok) throw new Error(`${res.status} ${path}`)
   return res.json() as Promise<T>
 }
 
 export const api = {
+  login: async (username: string, password: string): Promise<Session> => {
+    const res = await fetch(`${API_BASE}/api/auth/login`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ username, password }),
+    })
+    if (!res.ok) throw new Error('Invalid username or password')
+    return res.json() as Promise<Session>
+  },
+
+  me: async (): Promise<Session> => {
+    const res = await fetch(`${API_BASE}/api/auth/me`, { headers: authHeaders() })
+    if (!res.ok) throw new Error('not signed in')
+    return res.json() as Promise<Session>
+  },
+
+  logout: async (): Promise<void> => {
+    await fetch(`${API_BASE}/api/auth/logout`, { method: 'POST', headers: authHeaders() }).catch(() => {})
+  },
   health: () =>
     get<{ status: string; row_counts: Record<string, number>; embedding_coverage: number }>('/api/health', {}),
 
@@ -74,12 +112,13 @@ export const api = {
   }): Promise<Answer> => {
     const res = await fetch(`${API_BASE}/api/query`, {
       method: 'POST',
-      headers: {
+      headers: authHeaders({
         'Content-Type': 'application/json',
         'X-Viewer-Role': body.viewer_role,
-      },
+      }),
       body: JSON.stringify(body),
     })
+    handleUnauthorized(res)
     if (!res.ok) {
       const detail = await res.text()
       throw new Error(`query failed (${res.status}): ${detail}`)
@@ -93,10 +132,10 @@ export const api = {
   createThread: async (viewerRole: ViewerRole, title?: string): Promise<ChatThreadSummary> => {
     const res = await fetch(`${API_BASE}/api/threads`, {
       method: 'POST',
-      headers: {
+      headers: authHeaders({
         'Content-Type': 'application/json',
         'X-Viewer-Role': viewerRole,
-      },
+      }),
       body: JSON.stringify(title ? { title } : {}),
     })
     if (!res.ok) throw new Error(`create thread failed: ${res.status}`)
@@ -109,7 +148,7 @@ export const api = {
   deleteThread: async (threadId: string, viewerRole: ViewerRole): Promise<{ deleted: string }> => {
     const res = await fetch(`${API_BASE}/api/threads/${threadId}`, {
       method: 'DELETE',
-      headers: { 'X-Viewer-Role': viewerRole },
+      headers: authHeaders({ 'X-Viewer-Role': viewerRole }),
     })
     if (!res.ok) throw new Error(`delete thread failed: ${res.status}`)
     return res.json() as Promise<{ deleted: string }>
@@ -118,7 +157,7 @@ export const api = {
   runEval: async (viewerRole: ViewerRole): Promise<EvalReport> => {
     const res = await fetch(`${API_BASE}/api/eval/run`, {
       method: 'POST',
-      headers: { 'X-Viewer-Role': viewerRole },
+      headers: authHeaders({ 'X-Viewer-Role': viewerRole }),
     })
     if (!res.ok) throw new Error(`eval failed: ${res.status}`)
     return res.json() as Promise<EvalReport>
@@ -141,7 +180,7 @@ export const api = {
     form.append('file', file)
     const res = await fetch(`${API_BASE}/api/ingest/dataset`, {
       method: 'POST',
-      headers: { 'X-Viewer-Role': viewerRole },
+      headers: authHeaders({ 'X-Viewer-Role': viewerRole }),
       body: form,
     })
     if (!res.ok) throw new Error(`ingest failed: ${res.status}`)

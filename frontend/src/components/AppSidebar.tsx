@@ -1,8 +1,8 @@
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
+import { api } from '../api/client'
 import { useChat } from '../context/ChatContext'
 import { useRole } from '../context/RoleContext'
 import type { ViewerRole } from '../types'
-import { RoleSwitcher } from './RoleSwitcher'
 
 const ROLE_DESCRIPTIONS: Record<ViewerRole, string> = {
   Manager: 'Full & Restricted access',
@@ -11,10 +11,14 @@ const ROLE_DESCRIPTIONS: Record<ViewerRole, string> = {
 }
 
 export function AppSidebar() {
-  const { viewerRole, setViewerRole } = useRole()
+  const { session, viewerRole, signOut } = useRole()
   const { threads, activeThreadId, startNewChat, selectThread, removeThread } = useChat()
   const navigate = useNavigate()
   const location = useLocation()
+
+  const handleLogout = () => {
+    void api.logout().finally(signOut)
+  }
 
   const handleNewChat = () => {
     startNewChat()
@@ -86,7 +90,7 @@ export function AppSidebar() {
       <div className="sidebar-threads">
         <div className="sidebar-section-label">Chat history</div>
         {threads.length === 0 ? (
-          <p className="threads-empty">No chats yet for {viewerRole}</p>
+          <p className="threads-empty">No chats yet</p>
         ) : (
           <ul className="thread-list">
             {threads.map((t) => {
@@ -123,13 +127,15 @@ export function AppSidebar() {
       <div className="account-dock">
         <div className="sidebar-section-label">Account</div>
         <div className="account-card">
-          <div className="account-avatar">{viewerRole[0]}</div>
+          <div className="account-avatar">{session?.display_name?.[0] ?? '?'}</div>
           <div className="account-meta">
-            <div className="account-name">{viewerRole}</div>
+            <div className="account-name">{session?.display_name ?? 'Signed out'}</div>
             <div className="account-sub">{ROLE_DESCRIPTIONS[viewerRole]}</div>
           </div>
         </div>
-        <RoleSwitcher role={viewerRole} onChange={setViewerRole} />
+        <button type="button" className="logout-btn" onClick={handleLogout}>
+          Sign out
+        </button>
       </div>
     </aside>
   )
