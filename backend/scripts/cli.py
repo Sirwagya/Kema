@@ -164,7 +164,7 @@ def format_response(resp: QueryResponse, role: ViewerRole, as_of: datetime, colo
     if resp.context_injection_flag:
         lines.append(_style("  ! Context guardrail flagged: injection pattern in retrieved text (treated as data).", "33", color))
 
-    lines.append(f"  {resp.answer}")
+    lines.extend(f"  {line}" if line else "" for line in resp.answer.splitlines())
 
     if resp.superseded_note:
         lines.append(_style(f"  Note: {resp.superseded_note}", "36", color))
@@ -175,7 +175,8 @@ def format_response(resp: QueryResponse, role: ViewerRole, as_of: datetime, colo
             vis = _style(c.visibility, "35;1" if c.visibility == "Restricted" else "34", color)
             st = f" | {c.status}" if c.status else ""
             ts = f" | {c.timestamp:%Y-%m-%d}" if c.timestamp else ""
-            lines.append(f"    - [{c.id}] ({c.kind}) {c.title}{st} | {vis}{ts}")
+            addr = f" -> {c.url}" if c.url and c.kind == "document" else ""
+            lines.append(f"    - [{c.id}] ({c.kind}) {c.title}{st} | {vis}{ts}{addr}")
     else:
         lines.append("  Citations: (none)")
     return "\n".join(lines)

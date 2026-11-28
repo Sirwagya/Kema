@@ -19,7 +19,6 @@ ROW_COUNT_TABLES = [
     "access_rules",
     "chunks",
     "queries",
-    "eval_runs",
 ]
 
 EXPECTED_COUNTS = {

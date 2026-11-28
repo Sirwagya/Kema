@@ -2,9 +2,9 @@ from fastapi import APIRouter, Depends
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.db.session import get_db
+from app.db.session import activate_rls, get_db, resolve_optional_viewer_role
 from app.models import Person
-from app.schemas import PersonOut
+from app.schemas import PersonOut, ViewerRole
 
 router = APIRouter(prefix="/api", tags=["people"])
 
@@ -13,8 +13,10 @@ router = APIRouter(prefix="/api", tags=["people"])
 def list_people(
     role: str | None = None,
     team: str | None = None,
+    viewer_role: ViewerRole = Depends(resolve_optional_viewer_role),
     db: Session = Depends(get_db),
 ) -> list[PersonOut]:
+    activate_rls(db, viewer_role)
     stmt = select(Person).order_by(Person.person_id)
     if role:
         stmt = stmt.where(Person.role == role)
