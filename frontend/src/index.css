@@ -293,7 +293,8 @@ main {
   flex: 1;
   display: flex;
   flex-direction: column;
-  min-height: calc(100vh - 3.25rem);
+  height: calc(100vh - 3.25rem);
+  min-height: 0;
   width: 100%;
   max-width: 800px;
   margin: 0 auto;
@@ -337,6 +338,8 @@ main {
 
 .chat-stream {
   flex: 1;
+  min-height: 0;
+  overflow-y: auto;
   display: flex;
   flex-direction: column;
   padding-bottom: 1rem;
@@ -493,12 +496,12 @@ main {
 }
 
 .chat-composer {
-  background: #1b1f27;
+  background: #262b35;
   border: 1px solid transparent;
   border-radius: 20px;
   padding: 0.55rem 0.6rem 0.5rem 1rem;
-  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.28);
-  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.32);
+  transition: box-shadow 0.15s ease;
 }
 .chat-composer:focus-within {
   border-color: transparent;
@@ -1188,13 +1191,17 @@ pre.doc-body {
   .thinking-spark { animation: none; }
 }
 
-/* BorderBeam only runs while the composer is active */
-.chat-composer-wrap [data-beam],
-.chat-composer-wrap [data-beam-bloom] {
+/* BorderBeam only runs while the composer is active. The beam draws on the
+   wrapper's ::before/::after and the bloom child, so only those fade; the
+   wrapper itself must stay opaque or it hides the whole composer. */
+.chat-composer-wrap [data-beam]::before,
+.chat-composer-wrap [data-beam]::after,
+.chat-composer-wrap [data-beam] [data-beam-bloom] {
   transition: opacity 0.25s ease;
 }
-.chat-composer-wrap:not(:focus-within) [data-beam],
-.chat-composer-wrap:not(:focus-within) [data-beam-bloom] {
+.chat-composer-wrap:not(:focus-within) [data-beam]::before,
+.chat-composer-wrap:not(:focus-within) [data-beam]::after,
+.chat-composer-wrap:not(:focus-within) [data-beam] [data-beam-bloom] {
   opacity: 0 !important;
   animation-play-state: paused !important;
 }
