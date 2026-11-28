@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { BorderBeam } from 'border-beam'
 import { api } from '../api/client'
 import { useChat } from '../context/ChatContext'
 import { useRole } from '../context/RoleContext'
@@ -195,6 +196,7 @@ export function AskScreen() {
 
       <div className="chat-composer-wrap">
         {error && <p className="error" style={{ margin: '0 0 0.5rem' }}>{error}</p>}
+        <BorderBeam size="line" colorVariant="mono" staticColors duration={4.5} borderRadius={20} strength={0.7}>
         <div className="chat-composer">
           <textarea
             ref={textareaRef}
@@ -252,6 +254,7 @@ export function AskScreen() {
             </button>
           </div>
         </div>
+        </BorderBeam>
       </div>
     </div>
   )
