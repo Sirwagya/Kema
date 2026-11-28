@@ -3,6 +3,7 @@ import { api } from '../api/client'
 import { useChat } from '../context/ChatContext'
 import { useRole } from '../context/RoleContext'
 import { AnswerCard } from '../components/AnswerCard'
+import { AnimatedTurn } from '../components/AnimatedTurn'
 import { Globe } from '../components/Globe'
 import { PracticeQueryChips } from '../components/PracticeQueryChips'
 import type { Answer, ChatMessage, PracticeQuery, ViewerRole } from '../types'
@@ -33,6 +34,15 @@ export function AskScreen() {
   const [showDatePicker, setShowDatePicker] = useState(false)
 
   const streamEndRef = useRef<HTMLDivElement | null>(null)
+  // Turns that already existed when a thread finished loading render without
+  // entrance animation; only new exchanges animate in.
+  const baselineRef = useRef(0)
+  const wasLoadingRef = useRef(false)
+
+  useEffect(() => {
+    if (wasLoadingRef.current && !loadingThread) baselineRef.current = messages.length
+    wasLoadingRef.current = loadingThread
+  }, [loadingThread, messages.length])
 
   useEffect(() => {
     api.practiceQueries(viewerRole).then(setQueries).catch(() => setQueries([]))
@@ -114,39 +124,45 @@ export function AskScreen() {
           </div>
         ) : (
           <div className="chat-messages">
-            {messages.map((m) => {
+            {messages.map((m, idx) => {
+              const animate = idx >= baselineRef.current
               if (m.sender === 'user') {
                 return (
-                  <div key={m.msg_id} className="user-turn">
+                  <AnimatedTurn key={m.msg_id} animate={animate} className="user-turn">
                     <div className="user-bubble">
                       <div>{m.content}</div>
                       {m.as_of && (
                         <div className="user-asof">as of {m.as_of.slice(0, 10)}</div>
                       )}
                     </div>
-                  </div>
+                  </AnimatedTurn>
                 )
               }
               return (
-                <div key={m.msg_id} className="assistant-turn">
+                <AnimatedTurn key={m.msg_id} animate={animate} stagger className="assistant-turn">
                   <AnswerCard
                     answer={messageToAnswer(m)}
                     askedRole={viewerRole}
                   />
-                </div>
+                </AnimatedTurn>
               )
             })}
 
             {loading && pendingQuestion && (
               <>
-                <div className="user-turn">
+                <AnimatedTurn className="user-turn">
                   <div className="user-bubble">{pendingQuestion}</div>
-                </div>
-                <div className="assistant-turn">
+                </AnimatedTurn>
+                <AnimatedTurn className="assistant-turn">
                   <div className="card answer-card searching-turn">
-                    {slowSearch ? 'Still searching the approved records…' : 'Thinking and verifying approved records…'}
+                    <span className="thinking-text">
+                      {slowSearch ? 'Still searching the approved records' : 'Thinking and verifying approved records'}
+                    </span>
+                    <span className="thinking-dots" aria-hidden="true">
+                      <span>.</span><span>.</span><span>.</span>
+                    </span>
                   </div>
-                </div>
+                </AnimatedTurn>
               </>
             )}
             <div ref={streamEndRef} />
