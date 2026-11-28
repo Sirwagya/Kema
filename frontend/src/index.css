@@ -1,15 +1,28 @@
 :root {
-  font-family: system-ui, -apple-system, sans-serif;
+  font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
   color-scheme: dark;
   background: #14161a;
   color: #e8e6e3;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
 }
 
 * { box-sizing: border-box; }
-body { margin: 0; line-height: 1.5; }
-h1 { margin: 0 0 1rem; font-size: 1.4rem; }
-h2 { margin: 1.5rem 0 0.65rem; font-size: 1.05rem; }
+body { margin: 0; line-height: 1.55; }
+h1 { margin: 0 0 1rem; font-size: 1.4rem; letter-spacing: -0.015em; }
+h2 { margin: 1.5rem 0 0.65rem; font-size: 1.05rem; letter-spacing: -0.01em; }
 a { color: #7db4f0; }
+
+::selection { background: #2c4369; }
+
+::-webkit-scrollbar { width: 10px; height: 10px; }
+::-webkit-scrollbar-track { background: transparent; }
+::-webkit-scrollbar-thumb {
+  background: #2b303b;
+  border-radius: 6px;
+  border: 2px solid #14161a;
+}
+::-webkit-scrollbar-thumb:hover { background: #394050; }
 
 .app-shell {
   display: flex;
@@ -105,6 +118,8 @@ a { color: #7db4f0; }
   text-decoration: none;
   font-size: 0.9rem;
   font-weight: 500;
+  border: 1px solid transparent;
+  transition: background 0.15s ease, color 0.15s ease;
 }
 .nav-link:hover {
   background: #181c24;
@@ -296,8 +311,31 @@ main {
   margin: 0.65rem 0 0.35rem;
   font-size: 1.65rem;
 }
+.chat-empty .muted {
+  max-width: 440px;
+  margin-left: auto;
+  margin-right: auto;
+}
+.ask-hero {
+  position: relative;
+  display: inline-block;
+  margin-bottom: 0.25rem;
+}
+.ask-hero::before {
+  content: '';
+  position: absolute;
+  inset: -18%;
+  background: radial-gradient(circle, rgba(76, 142, 230, 0.14) 0%, rgba(76, 142, 230, 0) 62%);
+  pointer-events: none;
+}
+.globe-canvas { display: block; }
 .chat-suggestions {
   margin-top: 1.5rem;
+}
+.chat-suggestions .chips {
+  justify-content: center;
+  max-width: 560px;
+  margin: 0 auto;
 }
 
 .chat-messages {
@@ -350,6 +388,11 @@ main {
   border: 1px solid #2f3542;
   border-radius: 12px;
   padding: 0.65rem 0.75rem;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+.chat-composer:focus-within {
+  border-color: #3f78c4;
+  box-shadow: 0 0 0 3px rgba(76, 142, 230, 0.14);
 }
 .chat-composer textarea {
   border: 0;
@@ -409,19 +452,35 @@ input, select, textarea, button {
   border-radius: 6px;
   padding: 0.45rem 0.65rem;
   font: inherit;
+  transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
 }
 textarea { width: 100%; min-height: 76px; resize: vertical; }
 button { cursor: pointer; }
 button:hover:not(:disabled) { border-color: #5c9df5; }
+button:active:not(:disabled) { transform: translateY(0.5px); }
 button:disabled { opacity: 0.55; cursor: not-allowed; }
-button.primary { background: #1e4273; border-color: #3f78c4; font-weight: 600; }
+button.primary {
+  background: #1e4273;
+  border-color: #3f78c4;
+  font-weight: 600;
+}
+button.primary:hover:not(:disabled) {
+  background: #265292;
+  border-color: #5c9df5;
+}
+input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-visible {
+  outline: none;
+  border-color: #4c8ee6;
+  box-shadow: 0 0 0 2px rgba(76, 142, 230, 0.25);
+}
 
 .card {
   background: #191c22;
-  border: 1px solid #2a2d33;
-  border-radius: 8px;
+  border: 1px solid #272b33;
+  border-radius: 10px;
   padding: 1rem;
   margin-top: 1rem;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.22);
 }
 
 .toolbar {
@@ -602,7 +661,13 @@ button.primary { background: #1e4273; border-color: #3f78c4; font-weight: 600; }
 }
 
 .chips { display: flex; flex-wrap: wrap; gap: 0.5rem; }
-.chip-btn { text-align: left; font-size: 0.85rem; padding: 0.35rem 0.6rem; }
+.chip-btn {
+  text-align: left;
+  font-size: 0.85rem;
+  padding: 0.35rem 0.6rem;
+  transition: border-color 0.15s ease, transform 0.15s ease, background 0.15s ease;
+}
+.chip-btn:hover:not(:disabled) { transform: translateY(-1px); }
 
 .citation-chip {
   display: inline-flex;
@@ -663,6 +728,8 @@ button.primary { background: #1e4273; border-color: #3f78c4; font-weight: 600; }
 table { width: 100%; border-collapse: collapse; margin-top: 0.5rem; font-size: 0.9rem; }
 th, td { text-align: left; padding: 0.5rem 0.6rem; border-bottom: 1px solid #2a2d33; vertical-align: top; }
 th { color: #9aa0a8; font-weight: 600; font-size: 0.8rem; text-transform: uppercase; letter-spacing: 0.03em; }
+tbody tr { transition: background 0.12s ease; }
+tbody tr:hover { background: #181b21; }
 
 .kv-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 0.75rem; }
 .kv-grid dt { font-size: 0.75rem; color: #9aa0a8; text-transform: uppercase; }

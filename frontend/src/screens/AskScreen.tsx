@@ -3,6 +3,7 @@ import { api } from '../api/client'
 import { useChat } from '../context/ChatContext'
 import { useRole } from '../context/RoleContext'
 import { AnswerCard } from '../components/AnswerCard'
+import { Globe } from '../components/Globe'
 import { PracticeQueryChips } from '../components/PracticeQueryChips'
 import type { Answer, ChatMessage, PracticeQuery, ViewerRole } from '../types'
 
@@ -98,6 +99,9 @@ export function AskScreen() {
           </p>
         ) : isEmpty ? (
           <div className="chat-empty">
+            <div className="ask-hero">
+              <Globe size={250} />
+            </div>
             <h1>Ask Kema</h1>
             <p className="muted">
               Ask about approved project decisions, policies, tasks, or follow up continuously within a thread.
