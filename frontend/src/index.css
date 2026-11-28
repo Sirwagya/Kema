@@ -743,6 +743,26 @@ input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-
   border-top: 1px solid #2a2e37;
   margin: 0.9rem 0;
 }
+/* inline record citations read as compact chips, not raw underlined URLs */
+a.md-link[href^="/documents/"],
+a.md-link[href*="meeting="] {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.78em;
+  padding: 0.02em 0.38em;
+  border: 1px solid #2c313c;
+  border-radius: 5px;
+  background: #1d222b;
+  color: #9db4d6;
+  text-decoration: none;
+  white-space: nowrap;
+  vertical-align: baseline;
+}
+a.md-link[href^="/documents/"]:hover,
+a.md-link[href*="meeting="]:hover {
+  border-color: #4a566b;
+  color: #c3d4ec;
+  text-decoration: none;
+}
 .md-link {
   color: #7cb8ff;
   text-decoration: none;
