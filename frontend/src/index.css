@@ -448,7 +448,7 @@ main {
 
 .user-bubble {
   max-width: 78%;
-  background: #233450;
+  background: #2b303a;
   color: #f3f6fc;
   padding: 0.65rem 0.95rem;
   border-radius: 14px 14px 4px 14px;
@@ -644,9 +644,10 @@ input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-
 .meta-row { margin-top: 0.85rem; font-size: 0.78rem; }
 
 .answer-card {
-  padding: 1.15rem 1.25rem;
-  border-color: #2a2e37;
-  background: #181b22;
+  padding: 0.25rem 0;
+  border: none;
+  background: none;
+  box-shadow: none;
 }
 
 .markdown-body {
@@ -809,9 +810,9 @@ a.md-link[href*="meeting="]:hover {
 }
 
 .sources-section {
-  border-top: 1px solid #22262e;
+  border-top: none;
   margin-top: 0.85rem;
-  padding-top: 0.6rem;
+  padding-top: 0;
 }
 .sources-label {
   font-size: 0.72rem;
