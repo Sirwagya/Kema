@@ -11,8 +11,6 @@ export interface Session {
 interface RoleState {
   session: Session | null
   viewerRole: ViewerRole
-  asOf: string
-  setAsOf: (v: string) => void
   signIn: (s: Session) => void
   signOut: () => void
 }
@@ -36,7 +34,6 @@ function initialSession(): Session | null {
 
 export function RoleProvider({ children }: { children: ReactNode }) {
   const [session, setSession] = useState<Session | null>(initialSession)
-  const [asOf, setAsOf] = useState<string>('')
 
   const signIn = (s: Session) => {
     setSession(s)
@@ -49,7 +46,7 @@ export function RoleProvider({ children }: { children: ReactNode }) {
 
   const viewerRole: ViewerRole = session?.role ?? 'Staff'
   return (
-    <RoleContext.Provider value={{ session, viewerRole, asOf, setAsOf, signIn, signOut }}>
+    <RoleContext.Provider value={{ session, viewerRole, signIn, signOut }}>
       {children}
     </RoleContext.Provider>
   )
