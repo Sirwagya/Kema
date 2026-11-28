@@ -22,8 +22,8 @@ def list_documents(
             SELECT d.* FROM documents d
             JOIN access_rules a ON a.viewer_role = :role
             WHERE d.visibility = ANY(a.allowed_visibility)
-              AND (:project_id::text IS NULL OR d.project_id = :project_id)
-              AND (:status::text IS NULL OR d.status = :status)
+              AND (CAST(:project_id AS text) IS NULL OR d.project_id = :project_id)
+              AND (CAST(:status AS text) IS NULL OR d.status = :status)
             ORDER BY d.timestamp DESC
         """),
         {"role": viewer_role, "project_id": project_id, "status": status},

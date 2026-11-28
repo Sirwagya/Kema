@@ -22,7 +22,7 @@ CREATE TABLE IF NOT EXISTS documents (
     timestamp timestamptz NOT NULL,
     author_id text REFERENCES people,
     visibility text CHECK (visibility IN ('Internal','Restricted')),
-    supersedes_doc text REFERENCES documents(doc_id),
+    supersedes_doc text REFERENCES documents(doc_id) DEFERRABLE INITIALLY DEFERRED,
     body text
 );
 
@@ -84,6 +84,30 @@ CREATE TABLE IF NOT EXISTS chunks (
 CREATE INDEX IF NOT EXISTS idx_chunks_hnsw ON chunks USING hnsw (embedding vector_cosine_ops);
 CREATE INDEX IF NOT EXISTS idx_chunks_tsv ON chunks USING gin (tsv);
 CREATE INDEX IF NOT EXISTS idx_chunks_source ON chunks (source_table, source_id);
+
+-- Core policy (TRD section 5): current = Approved, not superseded, visible to
+-- the role, at or before as_of (inclusive). Visibility first, as-of clock second.
+CREATE OR REPLACE FUNCTION current_approved_documents(
+    p_viewer_role text, p_project_id text, p_as_of timestamptz
+) RETURNS SETOF documents AS $$
+    WITH allowed AS (
+        SELECT unnest(allowed_visibility) AS vis
+        FROM access_rules WHERE viewer_role = p_viewer_role
+    ),
+    visible_approved AS (
+        SELECT d.* FROM documents d
+        WHERE d.project_id = p_project_id
+          AND d.status = 'Approved'
+          AND d.visibility IN (SELECT vis FROM allowed)  -- ACL pre-filter
+          AND d.timestamp <= p_as_of                     -- as-of clock, inclusive
+    )
+    SELECT v.* FROM visible_approved v
+    WHERE NOT EXISTS (
+        SELECT 1 FROM visible_approved s
+        WHERE s.supersedes_doc = v.doc_id                -- not superseded as of as_of
+    )
+    ORDER BY v.timestamp DESC;
+$$ LANGUAGE sql STABLE;
 
 CREATE TABLE IF NOT EXISTS queries (
     query_id bigserial PRIMARY KEY,

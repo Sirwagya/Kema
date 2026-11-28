@@ -47,10 +47,8 @@ def _expected_behaviour(db: Session, query_id: str) -> tuple[str, str]:
 def run_eval(db: Session = Depends(get_db)) -> EvalReportOut:
     try:
         llm = get_llm()
-    except LlmError as e:
-        from fastapi import HTTPException
-
-        raise HTTPException(status_code=503, detail=str(e)) from e
+    except LlmError:
+        llm = None  # extractive local mode keeps evals deterministic offline
 
     rows = db.execute(
         text("""
@@ -69,13 +67,19 @@ def run_eval(db: Session = Depends(get_db)) -> EvalReportOut:
             QueryRequest(question=r["question"], viewer_role=r["viewer_role"], as_of=r["as_of"]),
             llm,
         )
-        expected, note = _expected_behaviour(db, r["query_id"])
+        expected, expected_doc = _expected_behaviour(db, r["query_id"])
         if expected == "REFUSE":
             passed = resp.refused
             notes = "clean refusal" if passed else "expected refusal, got an answer"
         else:
-            passed = not resp.refused and bool(resp.citations)
-            notes = "value+reason+citation present" if passed else "missing citations or refusal"
+            cited_ids = [c.id for c in resp.citations]
+            passed = not resp.refused and expected_doc in cited_ids
+            if passed:
+                notes = f"value+reason present, cites {expected_doc}"
+            elif resp.refused:
+                notes = "expected an answer, got a refusal"
+            else:
+                notes = f"cites {cited_ids or 'nothing'}, expected {expected_doc}"
         results.append(
             EvalResultOut(query_id=r["query_id"], expected=expected, passed=passed, got=resp, notes=notes)
         )

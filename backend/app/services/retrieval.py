@@ -24,17 +24,17 @@ def hybrid_search(
     vis = allowed_visibility(db, viewer_role)
     if not vis:
         return []
-    return db.execute(
+    rows = db.execute(
         text("""
             SELECT c.chunk_id, c.source_table, c.source_id, c.project_id,
                    c.visibility, c.ts, c.body,
-                   (c.embedding <=> :emb) AS vector_distance,
+                   (c.embedding <=> CAST(:emb AS vector)) AS vector_distance,
                    ts_rank(c.tsv, websearch_to_tsquery('english', :qtext)) AS text_rank
             FROM chunks c
             WHERE c.visibility = ANY(:vis)
-              AND (:project_id::text IS NULL OR c.project_id = :project_id)
+              AND (CAST(:project_id AS text) IS NULL OR c.project_id = :project_id)
               AND (c.ts IS NULL OR c.ts <= :as_of)
-            ORDER BY (0.7 * (c.embedding <=> :emb)
+            ORDER BY (0.7 * (c.embedding <=> CAST(:emb AS vector))
                       - 0.3 * ts_rank(c.tsv, websearch_to_tsquery('english', :qtext)))
             LIMIT :limit
         """),
@@ -47,3 +47,4 @@ def hybrid_search(
             "limit": limit,
         },
     ).mappings()
+    return [dict(r) for r in rows]
