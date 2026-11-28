@@ -88,9 +88,9 @@ export function Globe({ size = 240 }: { size?: number }) {
 
       // inner glow: violet core fading through blue to transparent
       const glow = ctx.createRadialGradient(cx, cy, R * 0.1, cx, cy, R * 1.35)
-      glow.addColorStop(0, 'rgba(124, 108, 245, 0.30)')
-      glow.addColorStop(0.55, 'rgba(88, 120, 245, 0.16)')
-      glow.addColorStop(1, 'rgba(88, 120, 245, 0)')
+      glow.addColorStop(0, 'rgba(190, 198, 212, 0.26)')
+      glow.addColorStop(0.55, 'rgba(140, 148, 162, 0.14)')
+      glow.addColorStop(1, 'rgba(140, 148, 162, 0)')
       ctx.fillStyle = glow
       ctx.beginPath()
       ctx.arc(cx, cy, R * 1.35, 0, Math.PI * 2)
@@ -98,8 +98,8 @@ export function Globe({ size = 240 }: { size?: number }) {
 
       // sphere body: faint glassy fill
       const body = ctx.createRadialGradient(cx - R * 0.3, cy - R * 0.3, R * 0.1, cx, cy, R)
-      body.addColorStop(0, 'rgba(150, 150, 255, 0.10)')
-      body.addColorStop(1, 'rgba(90, 110, 220, 0.04)')
+      body.addColorStop(0, 'rgba(200, 206, 218, 0.09)')
+      body.addColorStop(1, 'rgba(140, 148, 160, 0.04)')
       ctx.fillStyle = body
       ctx.beginPath()
       ctx.arc(cx, cy, R, 0, Math.PI * 2)

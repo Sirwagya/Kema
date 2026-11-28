@@ -312,14 +312,14 @@ body::after {
 }
 body::before {
   background:
-    radial-gradient(ellipse 46% 42% at 24% 18%, rgba(133, 110, 245, 0.11) 0%, rgba(133, 110, 245, 0) 68%),
-    radial-gradient(ellipse 44% 46% at 76% 26%, rgba(70, 134, 240, 0.10) 0%, rgba(70, 134, 240, 0) 68%);
+    radial-gradient(ellipse 46% 42% at 24% 18%, rgba(168, 178, 192, 0.10) 0%, rgba(168, 178, 192, 0) 68%),
+    radial-gradient(ellipse 44% 46% at 76% 26%, rgba(122, 130, 144, 0.11) 0%, rgba(122, 130, 144, 0) 68%);
   animation: cinema-drift-a 48s ease-in-out infinite alternate;
 }
 body::after {
   background:
-    radial-gradient(ellipse 40% 42% at 55% 82%, rgba(103, 200, 240, 0.07) 0%, rgba(103, 200, 240, 0) 70%),
-    radial-gradient(ellipse 34% 36% at 12% 70%, rgba(124, 108, 240, 0.06) 0%, rgba(124, 108, 240, 0) 70%);
+    radial-gradient(ellipse 40% 42% at 55% 82%, rgba(196, 203, 214, 0.06) 0%, rgba(196, 203, 214, 0) 70%),
+    radial-gradient(ellipse 34% 36% at 12% 70%, rgba(108, 115, 128, 0.07) 0%, rgba(108, 115, 128, 0) 70%);
   animation: cinema-drift-b 64s ease-in-out infinite alternate;
 }
 @keyframes cinema-drift-a {
@@ -342,8 +342,8 @@ body::after {
   inset: -4% -18% auto;
   height: 62%;
   background:
-    radial-gradient(ellipse 42% 60% at 30% 0%, rgba(124, 108, 240, 0.075) 0%, rgba(124, 108, 240, 0) 70%),
-    radial-gradient(ellipse 42% 60% at 72% 0%, rgba(66, 128, 235, 0.075) 0%, rgba(66, 128, 235, 0) 70%);
+    radial-gradient(ellipse 42% 60% at 30% 0%, rgba(160, 170, 185, 0.07) 0%, rgba(160, 170, 185, 0) 70%),
+    radial-gradient(ellipse 42% 60% at 72% 0%, rgba(118, 126, 140, 0.07) 0%, rgba(118, 126, 140, 0) 70%);
   pointer-events: none;
 }
 
@@ -368,9 +368,9 @@ body::after {
   width: 150%;
   height: 78%;
   background:
-    radial-gradient(ellipse 42% 52% at 36% 32%, rgba(133, 110, 245, 0.17) 0%, rgba(133, 110, 245, 0) 70%),
-    radial-gradient(ellipse 42% 52% at 64% 26%, rgba(70, 134, 240, 0.16) 0%, rgba(70, 134, 240, 0) 70%),
-    radial-gradient(ellipse 30% 34% at 50% 58%, rgba(90, 120, 235, 0.10) 0%, rgba(90, 120, 235, 0) 72%);
+    radial-gradient(ellipse 42% 52% at 36% 32%, rgba(175, 184, 198, 0.15) 0%, rgba(175, 184, 198, 0) 70%),
+    radial-gradient(ellipse 42% 52% at 64% 26%, rgba(128, 136, 150, 0.14) 0%, rgba(128, 136, 150, 0) 70%),
+    radial-gradient(ellipse 30% 34% at 50% 58%, rgba(150, 158, 172, 0.09) 0%, rgba(150, 158, 172, 0) 72%);
   pointer-events: none;
   animation: hero-drift 26s ease-in-out infinite alternate;
 }
