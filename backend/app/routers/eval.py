@@ -1,6 +1,6 @@
 from datetime import datetime, timezone
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
@@ -91,23 +91,47 @@ def run_eval(db: Session = Depends(get_db)) -> EvalReportOut:
         passed_count=sum(1 for r in results if r.passed),
         total=len(results),
     )
-    db.execute(
+    # Persist the full report so any past run can be replayed per query.
+    run_id = db.execute(
         text("""
-            INSERT INTO queries (question, viewer_role, as_of, answer, cited_ids, refused, latency_ms)
-            VALUES ('__eval_run__', 'System', now(), :summary, NULL, false, 0)
+            INSERT INTO eval_runs (ran_at, passed_count, total, results)
+            VALUES (:ran_at, :passed, :total, CAST(:results AS jsonb))
+            RETURNING run_id
         """),
-        {"summary": f"{report.passed_count}/{report.total} at {report.ran_at.isoformat()}"},
-    )
+        {
+            "ran_at": report.ran_at,
+            "passed": report.passed_count,
+            "total": report.total,
+            "results": "[" + ",".join(r.model_dump_json() for r in results) + "]",
+        },
+    ).scalar_one()
     db.commit()
-    return report
+    return report.model_copy(update={"run_id": run_id})
 
 
 @router.get("/runs")
 def list_runs(db: Session = Depends(get_db)) -> list[dict]:
     rows = db.execute(
         text("""
-            SELECT query_id, created_at, answer FROM queries
-            WHERE question = '__eval_run__' ORDER BY created_at DESC LIMIT 20
+            SELECT run_id, ran_at, passed_count, total FROM eval_runs
+            ORDER BY ran_at DESC LIMIT 20
         """)
     ).mappings()
     return [dict(r) for r in rows]
+
+
+@router.get("/runs/{run_id}", response_model=EvalReportOut)
+def get_run(run_id: int, db: Session = Depends(get_db)) -> EvalReportOut:
+    row = db.execute(
+        text("SELECT run_id, ran_at, passed_count, total, results FROM eval_runs WHERE run_id = :id"),
+        {"id": run_id},
+    ).first()
+    if row is None:
+        raise HTTPException(status_code=404, detail="not found")
+    return EvalReportOut(
+        run_id=row[0],
+        ran_at=row[1],
+        passed_count=row[2],
+        total=row[3],
+        results=[EvalResultOut.model_validate(r) for r in row[4]],
+    )

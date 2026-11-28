@@ -1,6 +1,6 @@
 """API schemas (architecture plan section 3: TypeScript models, mirrored here)."""
 
-from datetime import datetime
+from datetime import date, datetime
 from typing import Literal
 
 from pydantic import BaseModel
@@ -70,6 +70,56 @@ class DocumentOut(BaseModel):
     visibility: str | None
     supersedes_doc: str | None
     body: str | None
+
+
+class PersonOut(BaseModel):
+    person_id: str
+    name: str | None
+    team: str | None
+    role: str | None
+
+
+class TaskOut(BaseModel):
+    task_id: str
+    project_id: str | None
+    owner_id: str | None
+    title: str | None
+    status: str | None
+    due_date: date | None = None
+    source_doc: str | None
+    visibility: str | None
+
+
+class MeetingOut(BaseModel):
+    meeting_id: str
+    project_id: str | None
+    timestamp: datetime
+    chair_id: str | None
+    visibility: str | None
+    transcript_excerpt: str | None
+
+
+class DocumentDetailOut(DocumentOut):
+    """Document detail (FR8): full record + author + supersede chain (both
+    directions) + related tasks and the project meeting."""
+
+    author: PersonOut | None = None
+    # Version lineage: oldest ancestor -> ... -> self -> latest successor.
+    chain: list[DocumentOut] = []
+    related_tasks: list[TaskOut] = []
+    meeting: MeetingOut | None = None
+
+
+class GuardrailLogEntryOut(BaseModel):
+    query_id: int
+    question: str
+    viewer_role: str
+    as_of: datetime
+    refused: bool
+    flagged_input: bool
+    answer: str | None
+    latency_ms: int | None
+    created_at: datetime | None
 
 
 class HealthOut(BaseModel):

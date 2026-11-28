@@ -3,6 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.config import get_settings
 from app.routers import (
+    admin,
     documents,
     eval,
     graph,
@@ -36,5 +37,6 @@ for router in (
     eval.router,
     ingest.router,
     graph.router,
+    admin.router,
 ):
     app.include_router(router)
