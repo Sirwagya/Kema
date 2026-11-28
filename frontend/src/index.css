@@ -457,14 +457,14 @@ main {
 .chat-empty::before {
   content: '';
   position: absolute;
-  top: -16%;
+  top: -50%;
   left: 50%;
-  width: 150%;
-  height: 78%;
+  width: 200%;
+  height: 200%;
+  /* single centered glow that always fades out well before the element's
+     own bounds, so it never reads as a separate box */
   background:
-    radial-gradient(ellipse 42% 52% at 36% 32%, rgba(175, 184, 198, 0.15) 0%, rgba(175, 184, 198, 0) 70%),
-    radial-gradient(ellipse 42% 52% at 64% 26%, rgba(128, 136, 150, 0.14) 0%, rgba(128, 136, 150, 0) 70%),
-    radial-gradient(ellipse 30% 34% at 50% 58%, rgba(150, 158, 172, 0.09) 0%, rgba(150, 158, 172, 0) 72%);
+    radial-gradient(ellipse 50% 50% at 50% 50%, rgba(160, 170, 185, 0.12) 0%, rgba(160, 170, 185, 0) 70%);
   pointer-events: none;
   animation: hero-drift 26s ease-in-out infinite alternate;
 }
