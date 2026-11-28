@@ -35,13 +35,14 @@ function RequireRole({ allow, children }: { allow: ViewerRole[]; children: React
 function AppShell() {
   return (
     <div className="app-shell">
+      <a className="skip-link" href="#main">Skip to content</a>
       <AppSidebar />
       <div className="app-main">
         <header className="topbar">
           <ExportChatButton />
           <NewChatButton />
         </header>
-        <main>
+        <main id="main" tabIndex={-1}>
           <Routes>
             <Route path="/" element={<AskScreen />} />
             <Route

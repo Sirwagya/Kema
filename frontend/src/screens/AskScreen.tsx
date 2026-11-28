@@ -144,7 +144,7 @@ export function AskScreen() {
             )}
           </div>
         ) : (
-          <div className="chat-messages">
+          <div className="chat-messages" role="log" aria-live="polite" aria-label="Conversation">
             {messages.map((m, idx) => {
               const animate = idx >= baselineRef.current
               if (m.sender === 'user') {
@@ -194,7 +194,7 @@ export function AskScreen() {
       <div className="chat-composer-wrap">
         {error && (
           <p className="error error-retry" role="alert">
-            <span>Could not get an answer. Check the connection and try again.</span>
+            <span>{error.includes('(429)') ? 'You are sending questions too fast. Wait a few seconds and retry.' : 'Could not get an answer. Check the connection and try again.'}</span>
             <button type="button" onClick={() => void sendMessage(question)} disabled={loading || !question.trim()}>
               Retry
             </button>
