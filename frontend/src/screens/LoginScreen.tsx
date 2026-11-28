@@ -25,8 +25,14 @@ export function LoginScreen() {
     setError(null)
     try {
       signIn(await api.login(username.trim(), password))
-    } catch {
-      setError('Invalid username or password.')
+    } catch (err) {
+      setError(
+        err instanceof TypeError
+          ? 'Cannot reach the backend. Check it is running on port 8000.'
+          : err instanceof Error
+            ? err.message
+            : 'Invalid username or password.',
+      )
     } finally {
       setLoading(false)
     }
