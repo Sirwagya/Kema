@@ -3,7 +3,7 @@
 from datetime import date, datetime
 from typing import Literal
 
-from pydantic import BaseModel, field_validator
+from pydantic import BaseModel, Field, field_validator
 
 ViewerRole = Literal["External", "Staff", "Manager"]
 DocStatus = Literal["Draft", "Approved", "Unapproved", "Reference"]
@@ -133,6 +133,15 @@ class DocumentOut(BaseModel):
     visibility: str | None
     supersedes_doc: str | None
     body: str | None
+
+
+class DocumentUpdate(BaseModel):
+    """Manager edit of a document. Only the fields sent are changed."""
+
+    title: str | None = Field(default=None, min_length=1, max_length=300)
+    body: str | None = Field(default=None, max_length=200_000)
+    status: DocStatus | None = None
+    visibility: Visibility | None = None
 
 
 class PersonOut(BaseModel):
