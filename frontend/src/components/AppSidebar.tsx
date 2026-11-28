@@ -50,21 +50,6 @@ export function AppSidebar() {
         <div className="sidebar-section-label">Navigation</div>
         <nav className="sidebar-nav">
           <NavLink
-            to="/"
-            end
-            className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}
-          >
-            Chat
-          </NavLink>
-          {viewerRole !== 'External' && (
-            <NavLink
-              to="/library"
-              className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}
-            >
-              Documents
-            </NavLink>
-          )}
-          <NavLink
             to="/graph"
             className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}
           >
