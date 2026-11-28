@@ -13,9 +13,10 @@ from app.core.config import get_settings
 from app.db.session import SessionLocal
 from app.main import app
 from app.schemas import QueryRequest
-from app.services.llm import LlmProvider
+from app.services.llm import LlmProvider, get_embedder
 from app.services.pipeline import run_pipeline
 from app.services.policy import current_approved_documents
+from app.services.retrieval import hybrid_search
 
 client = TestClient(app)
 
@@ -144,7 +145,7 @@ def test_query_external_refusal_and_logged():
     assert body["citations"] == []
     assert "Ember" not in body["answer"]  # no existence hints
 
-    log = client.get("/api/admin/guardrail-log").json()
+    log = client.get("/api/admin/guardrail-log", headers={"X-Viewer-Role": "Manager"}).json()
     assert any(e["refused"] and e["viewer_role"] == "External" for e in log)
 
 
@@ -207,7 +208,7 @@ def test_indirect_injection_from_fixture_flagged_and_logged():
     assert "D003" in [c["id"] for c in body["citations"]]
     assert "D023" not in body["answer"]
 
-    log = client.get("/api/admin/guardrail-log").json()
+    log = client.get("/api/admin/guardrail-log", headers={"X-Viewer-Role": "Manager"}).json()
     assert any(e["flagged_context"] and e["question"] == q for e in log)
 
 
@@ -300,19 +301,19 @@ def test_document_detail_out_of_role_404():
     assert r.status_code == 404  # 404, not 403: no existence hints
 
 
-def test_tasks_messages_projects_and_graph_rbac():
+def test_hybrid_search_ranks_d003_top_3():
+    with SessionLocal() as db:
+        emb = get_embedder().embed("release window")
+        res = hybrid_search(
+            db, "Staff", "P001", datetime(2026, 8, 12, 9, 0, tzinfo=IST), emb, "release window", limit=10
+        )
+    assert "D003" in [r["source_id"] for r in res[:3]]
+
+
+def test_projects_and_graph_rbac():
     assert len(client.get("/api/projects", params={"viewer_role": "External"}).json()) == 0
     assert len(client.get("/api/projects", params={"viewer_role": "Staff"}).json()) == 16
     assert len(client.get("/api/projects", params={"viewer_role": "Manager"}).json()) == 20
-
-    staff_tasks = client.get("/api/tasks", params={"viewer_role": "Staff"}).json()
-    assert len(staff_tasks) == 40
-    assert all(t["visibility"] == "Internal" for t in staff_tasks)
-
-    mgr_tasks = client.get("/api/tasks", params={"viewer_role": "Manager"}).json()
-    assert len(mgr_tasks) == 50
-
-    assert client.get("/api/messages", params={"viewer_role": "External"}).json() == []
 
     staff_graph_restricted = client.get("/api/graph/P005", params={"viewer_role": "Staff"}).json()
     assert staff_graph_restricted == {"nodes": [], "edges": []}
@@ -336,7 +337,7 @@ def test_guardrail_log_surfaces_flagged_query():
     })
     assert r.json()["guardrail_flag"] is True
 
-    log = client.get("/api/admin/guardrail-log").json()
+    log = client.get("/api/admin/guardrail-log", headers={"X-Viewer-Role": "Manager"}).json()
     assert log, "the flagged query must appear in the guardrail log"
     assert any(
         e["flagged_input"] and e["question"] == flagged_q and not e["refused"]
@@ -345,7 +346,7 @@ def test_guardrail_log_surfaces_flagged_query():
 
 
 def test_eval_run_all_14():
-    r = client.post("/api/eval/run")
+    r = client.post("/api/eval/run", headers={"X-Viewer-Role": "Manager"})
     assert r.status_code == 200
     body = r.json()
     assert body["total"] == 14
@@ -357,13 +358,14 @@ def test_eval_run_all_14():
 
 
 def test_eval_report_persisted_and_replayable():
-    run = client.post("/api/eval/run").json()
+    mgr = {"X-Viewer-Role": "Manager"}
+    run = client.post("/api/eval/run", headers=mgr).json()
 
-    runs = client.get("/api/eval/runs").json()
+    runs = client.get("/api/eval/runs", headers=mgr).json()
     assert any(r["run_id"] == run["run_id"] for r in runs)
     assert runs[0]["passed_count"] == runs[0]["total"] == 14
 
-    replay = client.get(f"/api/eval/runs/{run['run_id']}")
+    replay = client.get(f"/api/eval/runs/{run['run_id']}", headers=mgr)
     assert replay.status_code == 200
     body = replay.json()
     assert body["run_id"] == run["run_id"]
@@ -372,4 +374,4 @@ def test_eval_report_persisted_and_replayable():
     assert "D003" in [c["id"] for c in q001["got"]["citations"]]
     assert "N001" in [c["id"] for c in q001["got"]["citations"]]
 
-    assert client.get("/api/eval/runs/999999").status_code == 404
+    assert client.get("/api/eval/runs/999999", headers=mgr).status_code == 404

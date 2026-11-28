@@ -58,18 +58,21 @@ class GeminiProvider(LlmProvider):
                     params={"key": self.api_key},
                     json=payload,
                 )
-            except httpx.TimeoutException as exc:
+            except httpx.HTTPError as exc:
                 last_err = exc
                 if attempt == 0:
-                    time.sleep(0.5)
+                    time.sleep(0.3)
                     continue
-                raise LlmError(f"Gemini API timeout calling {path}") from exc
+                raise LlmError(f"Gemini transport error calling {path}: {exc}") from exc
             if resp.status_code in (429, 503) and attempt == 0:
-                time.sleep(0.5)
+                time.sleep(0.3)
                 continue
             if resp.status_code >= 400:
                 raise LlmError(f"Gemini API error {resp.status_code}: {resp.text[:300]}")
-            return resp.json()
+            try:
+                return resp.json()
+            except ValueError as exc:
+                raise LlmError("Gemini returned invalid JSON") from exc
         raise LlmError(f"Gemini API failed: {last_err}")
 
     def embed(self, text: str) -> list[float]:
@@ -130,40 +133,83 @@ class GeminiProvider(LlmProvider):
 
 
 class OpenAiProvider(LlmProvider):
-    """OpenAI / OpenAI-compatible provider. Requires llm_api_key (or local llm_base_url)."""
+    """OpenAI / OpenAI-compatible provider (Groq, OpenAI, vLLM, etc.) over httpx."""
 
-    def __init__(self) -> None:
+    def __init__(self, transport: httpx.BaseTransport | None = None) -> None:
         s = get_settings()
-        if not s.resolved_api_key and not s.llm_base_url:
-            raise LlmError("LLM_API_KEY not set; configure a provider or use the local stub")
-        from openai import OpenAI  # imported lazily; openai is an optional dependency
-
-        self.client = OpenAI(
-            api_key=s.resolved_api_key or "local",
-            base_url=s.llm_base_url or None,
-        )
+        api_key = s.resolved_api_key
+        if not api_key and not s.llm_base_url:
+            raise LlmError("LLM_API_KEY not set; configure a provider or use local mode")
+        self.api_key = api_key
+        self.base_url = s.resolved_base_url
         self.model = s.resolved_llm_model
         self.embedding_model = s.resolved_embedding_model
+        self.client = httpx.Client(timeout=25.0, transport=transport)
+
+    def _post(self, path: str, payload: dict) -> dict:
+        headers = {"Content-Type": "application/json"}
+        if self.api_key:
+            headers["Authorization"] = f"Bearer {self.api_key}"
+        url = f"{self.base_url}/{path.lstrip('/')}"
+        last_err: Exception | None = None
+        for attempt in range(2):
+            try:
+                resp = self.client.post(url, headers=headers, json=payload)
+            except httpx.HTTPError as exc:
+                last_err = exc
+                if attempt == 0:
+                    time.sleep(0.3)
+                    continue
+                raise LlmError(f"OpenAI-compatible transport error calling {path}: {exc}") from exc
+            if resp.status_code in (429, 503) and attempt == 0:
+                time.sleep(0.3)
+                continue
+            if resp.status_code >= 400:
+                raise LlmError(f"OpenAI-compatible API error {resp.status_code}: {resp.text[:300]}")
+            try:
+                return resp.json()
+            except ValueError as exc:
+                raise LlmError("OpenAI-compatible API returned invalid JSON") from exc
+        raise LlmError(f"OpenAI-compatible API failed: {last_err}")
 
     def embed(self, text: str) -> list[float]:
-        return self.client.embeddings.create(input=[text], model=self.embedding_model).data[0].embedding
+        data = self._post("embeddings", {"input": [text], "model": self.embedding_model})
+        items = data.get("data") or []
+        if not items or not items[0].get("embedding"):
+            raise LlmError("OpenAI-compatible embeddings returned no values")
+        return items[0]["embedding"]
 
     def embed_batch(self, texts: list[str]) -> list[list[float]]:
         vectors: list[list[float]] = []
         batch_size = 128
         for i in range(0, len(texts), batch_size):
             batch = texts[i : i + batch_size]
-            resp = self.client.embeddings.create(input=batch, model=self.embedding_model)
-            vectors.extend(d.embedding for d in resp.data)
+            data = self._post("embeddings", {"input": batch, "model": self.embedding_model})
+            items = data.get("data") or []
+            if len(items) != len(batch):
+                raise LlmError("OpenAI-compatible embed_batch count mismatch")
+            vectors.extend(d["embedding"] for d in items)
         return vectors
 
     def generate(self, system: str, user: str) -> str:
-        resp = self.client.chat.completions.create(
-            model=self.model,
-            messages=[{"role": "system", "content": system}, {"role": "user", "content": user}],
-            temperature=0.0,
+        data = self._post(
+            "chat/completions",
+            {
+                "model": self.model,
+                "messages": [
+                    {"role": "system", "content": system},
+                    {"role": "user", "content": user},
+                ],
+                "temperature": 0.0,
+            },
         )
-        return resp.choices[0].message.content or ""
+        choices = data.get("choices") or []
+        if not choices:
+            raise LlmError(f"OpenAI-compatible chat/completions returned no choices: {data}")
+        text_out = (choices[0].get("message", {}).get("content") or "").strip()
+        if not text_out:
+            raise LlmError("OpenAI-compatible chat/completions returned empty content")
+        return text_out
 
 
 def get_llm() -> LlmProvider:
@@ -171,7 +217,7 @@ def get_llm() -> LlmProvider:
     provider = s.resolved_provider
     if provider == "gemini":
         return GeminiProvider()
-    if provider == "openai":
+    if provider in ("openai", "groq"):
         return OpenAiProvider()
     if provider == "local":
         raise LlmError("local provider uses extractive composition")
@@ -217,6 +263,6 @@ def get_embedder() -> LlmProvider:
     provider = s.resolved_embedding_provider
     if provider == "gemini" and s.resolved_api_key:
         return GeminiProvider()
-    if provider == "openai" and (s.resolved_api_key or s.llm_base_url):
+    if provider in ("openai", "groq") and (s.resolved_api_key or s.llm_base_url):
         return OpenAiProvider()
     return LocalHashEmbedder(dim=s.embedding_dim)

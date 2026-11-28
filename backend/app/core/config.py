@@ -17,10 +17,11 @@ class Settings(BaseSettings):
     database_url: str = "postgresql+psycopg://kema:kema@localhost:5432/kema"
     allowed_origins: str = "http://localhost:5173"
 
-    # Provider interface: 'gemini', 'openai', or 'local' (auto-selects gemini if GEMINI_API_KEY is set).
+    # Provider interface: 'groq', 'gemini', 'openai', or 'local'.
     llm_provider: str = ""
     embedding_provider: str = ""
     llm_api_key: str = ""
+    groq_api_key: str = ""
     gemini_api_key: str = ""
     google_api_key: str = ""
     llm_base_url: str = ""
@@ -36,6 +37,8 @@ class Settings(BaseSettings):
     def resolved_provider(self) -> str:
         if self.llm_provider:
             return self.llm_provider.strip().lower()
+        if self.groq_api_key:
+            return "groq"
         if self.gemini_api_key or self.google_api_key:
             return "gemini"
         if self.llm_api_key or self.llm_base_url:
@@ -52,13 +55,27 @@ class Settings(BaseSettings):
     def resolved_api_key(self) -> str:
         if self.resolved_provider == "gemini":
             return self.gemini_api_key or self.google_api_key or self.llm_api_key
-        return self.llm_api_key
+        if self.resolved_provider == "groq":
+            return self.groq_api_key or self.llm_api_key
+        return self.llm_api_key or self.groq_api_key
+
+    @property
+    def resolved_base_url(self) -> str:
+        if self.llm_base_url:
+            return self.llm_base_url.strip().rstrip("/")
+        if self.resolved_provider == "groq":
+            return "https://api.groq.com/openai/v1"
+        return "https://api.openai.com/v1"
 
     @property
     def resolved_llm_model(self) -> str:
         if self.llm_model:
             return self.llm_model
-        return "gemini-3.5-flash-lite" if self.resolved_provider == "gemini" else "gpt-4o-mini"
+        if self.resolved_provider == "gemini":
+            return "gemini-3.5-flash-lite"
+        if self.resolved_provider == "groq":
+            return "openai/gpt-oss-120b"
+        return "gpt-4o-mini"
 
     @property
     def resolved_embedding_model(self) -> str:

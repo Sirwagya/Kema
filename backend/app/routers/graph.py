@@ -1,10 +1,10 @@
 import re
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from app.db.session import get_db
+from app.db.session import activate_rls, get_db, resolve_viewer_role
 from app.schemas import ViewerRole
 
 router = APIRouter(prefix="/api", tags=["graph"])
@@ -33,9 +33,10 @@ NODE_QUERIES = {
 @router.get("/graph/{project_id}")
 def graph(
     project_id: str,
-    viewer_role: ViewerRole = Query(...),
+    viewer_role: ViewerRole = Depends(resolve_viewer_role),
     db: Session = Depends(get_db),
 ) -> dict:
+    activate_rls(db, viewer_role)
     vis = db.execute(
         text("SELECT allowed_visibility FROM access_rules WHERE viewer_role = :r"), {"r": viewer_role}
     ).scalar() or []

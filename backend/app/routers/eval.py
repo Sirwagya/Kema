@@ -5,8 +5,8 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from app.db.session import get_db
-from app.schemas import EvalReportOut, EvalResultOut, QueryRequest, QueryResponse
+from app.db.session import activate_rls, get_db, require_manager
+from app.schemas import EvalReportOut, EvalResultOut, QueryRequest, QueryResponse, ViewerRole
 from app.services import guardrails
 from app.services.llm import LlmError, get_llm
 from app.services.pipeline import run_pipeline
@@ -89,13 +89,16 @@ def _expected_behaviour(db: Session, query_id: str) -> dict:
 
 def evaluate_practice_queries(db: Session, llm) -> EvalReportOut:
     """Execute all 14 practice queries against mechanical ground truth and persist the report."""
-    rows = db.execute(
-        text("""
-            SELECT pq.query_id, pq.viewer_role, pq.question, pq.as_of
-            FROM practice_queries pq
-            ORDER BY pq.query_id
-        """)
-    ).mappings()
+    activate_rls(db, "Manager")
+    rows = list(
+        db.execute(
+            text("""
+                SELECT pq.query_id, pq.viewer_role, pq.question, pq.as_of
+                FROM practice_queries pq
+                ORDER BY pq.query_id
+            """)
+        ).mappings()
+    )
 
     results: list[EvalResultOut] = []
     for r in rows:
@@ -105,6 +108,8 @@ def evaluate_practice_queries(db: Session, llm) -> EvalReportOut:
             QueryRequest(question=r["question"], viewer_role=role, as_of=r["as_of"]),
             llm,
         )
+        # run_pipeline commits (resetting SET LOCAL ROLE); restore Manager RLS for ground-truth + eval_runs.
+        activate_rls(db, "Manager")
         truth = _expected_behaviour(db, r["query_id"])
         expected = truth["expected"]
         expected_doc = truth["doc_id"]
@@ -180,7 +185,10 @@ def evaluate_practice_queries(db: Session, llm) -> EvalReportOut:
 
 
 @router.post("/run", response_model=EvalReportOut)
-def run_eval(db: Session = Depends(get_db)) -> EvalReportOut:
+def run_eval(
+    _manager: ViewerRole = Depends(require_manager),
+    db: Session = Depends(get_db),
+) -> EvalReportOut:
     try:
         llm = get_llm()
     except LlmError:
@@ -189,7 +197,11 @@ def run_eval(db: Session = Depends(get_db)) -> EvalReportOut:
 
 
 @router.get("/runs")
-def list_runs(db: Session = Depends(get_db)) -> list[dict]:
+def list_runs(
+    _manager: ViewerRole = Depends(require_manager),
+    db: Session = Depends(get_db),
+) -> list[dict]:
+    activate_rls(db, "Manager")
     rows = db.execute(
         text("""
             SELECT run_id, ran_at, passed_count, total FROM eval_runs
@@ -200,7 +212,12 @@ def list_runs(db: Session = Depends(get_db)) -> list[dict]:
 
 
 @router.get("/runs/{run_id}", response_model=EvalReportOut)
-def get_run(run_id: int, db: Session = Depends(get_db)) -> EvalReportOut:
+def get_run(
+    run_id: int,
+    _manager: ViewerRole = Depends(require_manager),
+    db: Session = Depends(get_db),
+) -> EvalReportOut:
+    activate_rls(db, "Manager")
     row = db.execute(
         text("SELECT run_id, ran_at, passed_count, total, results FROM eval_runs WHERE run_id = :id"),
         {"id": run_id},
