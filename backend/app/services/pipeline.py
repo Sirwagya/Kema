@@ -394,12 +394,37 @@ def _answer_for_project(
         flagged_context=flagged_context,
     )
 
+# Rolling per-chat context window: newest turns first, bounded by both turn
+# count and a character budget (~600 tokens) so long threads cannot bloat the
+# prompt. Oldest turns drop out with an omission marker.
+_HISTORY_MAX_TURNS = 8
+_HISTORY_MAX_CHARS = 2400
+
+
+def _history_window(history: list[ConversationTurn] | None) -> tuple[list[ConversationTurn], int]:
+    """Return (newest-bounded window in chronological order, omitted count)."""
+    if not history:
+        return [], 0
+    picked: list[ConversationTurn] = []
+    total = 0
+    candidates = history[-_HISTORY_MAX_TURNS:]
+    for turn in reversed(candidates):
+        snippet_len = min(len(" ".join(turn.content.split())), 400)
+        if picked and total + snippet_len > _HISTORY_MAX_CHARS:
+            break
+        picked.append(turn)
+        total += snippet_len
+    picked.reverse()
+    return picked, len(history) - len(picked)
+
+
 def _infer_project_from_history(
     db: Session, history: list[ConversationTurn] | None, viewer_role: str
 ) -> str | None:
     if not history:
         return None
-    for turn in reversed(history[-6:]):
+    window, _ = _history_window(history)
+    for turn in reversed(window):
         pid = resolve_project(db, turn.content, viewer_role)
         if pid is not None:
             return pid
@@ -413,10 +438,13 @@ def _infer_project_from_history(
     return None
 
 def _format_history_for_prompt(history: list[ConversationTurn] | None) -> str:
-    if not history:
+    window, omitted = _history_window(history)
+    if not window:
         return ""
     lines: list[str] = []
-    for turn in history[-6:]:
+    if omitted:
+        lines.append(f"- ...({omitted} earlier turn(s) omitted)")
+    for turn in window:
         snippet = guardrails.sanitize_evidence(" ".join(turn.content.split())[:400])
         cites = f" [cites: {', '.join(turn.cited_ids)}]" if turn.cited_ids else ""
         lines.append(f"- {turn.role}{cites}: {snippet}")
