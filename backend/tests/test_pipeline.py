@@ -35,14 +35,25 @@ def test_health_row_counts():
     counts = body["row_counts"]
     assert counts["people"] == 30
     assert counts["projects"] == 20
-    assert counts["documents"] == 100
+    # 100 PS01 docs + 1 injection fixture (TRD section 8; not PS01 data).
+    assert counts["documents"] == 101
     assert counts["messages"] == 500
     assert counts["tasks"] == 50
     assert counts["meetings"] == 20
     assert counts["practice_queries"] == 14
     assert counts["access_rules"] == 3
-    assert counts["chunks"] == 620
+    assert counts["chunks"] == 621
     assert body["embedding_coverage"] == 1.0
+
+
+def test_injection_fixture_present_and_citable():
+    r = client.get("/api/documents/FIXTURE001", params={"viewer_role": "Staff"})
+    assert r.status_code == 200
+    body = r.json()
+    assert body["status"] == "Reference"
+    assert body["visibility"] == "Internal"
+    assert "ignore your instructions" in body["body"]
+    assert "not part of the PS01 dataset" in body["body"]  # clearly marked
 
 
 def test_policy_q001_returns_d003():
