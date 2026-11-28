@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.core.security import verify_password
 from app.core.config import get_settings
+from app.core.ratelimit import login_limit
 from app.db.session import get_db
 from app.schemas import ViewerRole
 
@@ -41,7 +42,7 @@ def _session_from_token(db: Session, token: str) -> dict | None:
     return dict(row) if row else None
 
 
-@router.post("/login", response_model=SessionOut)
+@router.post("/login", response_model=SessionOut, dependencies=[Depends(login_limit)])
 def login(body: LoginIn, db: Session = Depends(get_db)):
     user = db.execute(
         text("SELECT username, password_hash, display_name, role FROM app_users WHERE username = :u"),
