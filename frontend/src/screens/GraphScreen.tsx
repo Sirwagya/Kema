@@ -13,6 +13,42 @@ const NODE_COLORS: Record<GraphNode['kind'], string> = {
   message: '#6e7681',
 }
 
+const KIND_LABELS: Record<GraphNode['kind'], string> = {
+  project: 'Project',
+  document: 'Documents',
+  meeting: 'Meetings',
+  task: 'Tasks',
+  person: 'People',
+  message: 'Messages',
+}
+
+// Layered radial layout: project at the center, then rings outward by kind.
+const RING_RADIUS: Partial<Record<GraphNode['kind'], number>> = {
+  document: 120,
+  meeting: 195,
+  task: 195,
+  person: 265,
+  message: 320,
+}
+const NODE_RADIUS: Record<GraphNode['kind'], number> = {
+  project: 26,
+  document: 11,
+  meeting: 9,
+  task: 9,
+  person: 9,
+  message: 5,
+}
+const RING_ORDER: Array<Exclude<GraphNode['kind'], 'project'>> = [
+  'document',
+  'meeting',
+  'task',
+  'person',
+  'message',
+]
+
+const CX = 420
+const CY = 320
+
 interface PositionedNode {
   node: GraphNode
   x: number
@@ -25,6 +61,7 @@ export function GraphScreen() {
   const [projectId, setProjectId] = useState('P001')
   const [data, setData] = useState<GraphData | null>(null)
   const [selected, setSelected] = useState<GraphNode | null>(null)
+  const [hovered, setHovered] = useState<string | null>(null)
   const [showMessages, setShowMessages] = useState(false)
   const [error, setError] = useState<string | null>(null)
 
@@ -55,19 +92,22 @@ export function GraphScreen() {
 
   const positioned = useMemo(() => {
     const map = new Map<string, PositionedNode>()
-    const cx = 360
-    const cy = 240
     const root = visibleNodes.find((n) => n.kind === 'project')
-    if (root) map.set(root.id, { node: root, x: cx, y: cy })
+    if (root) map.set(root.id, { node: root, x: CX, y: CY })
 
-    const others = visibleNodes.filter((n) => n.kind !== 'project')
-    const r = 175
-    others.forEach((node, idx) => {
-      const angle = (2 * Math.PI * idx) / Math.max(others.length, 1) - Math.PI / 2
-      map.set(node.id, {
-        node,
-        x: cx + r * Math.cos(angle),
-        y: cy + r * Math.sin(angle),
+    RING_ORDER.forEach((kind, ringIdx) => {
+      const nodes = visibleNodes.filter((n) => n.kind === kind)
+      if (nodes.length === 0) return
+      const r = RING_RADIUS[kind] ?? 200
+      // offset each ring so labels don't stack vertically across rings
+      const offset = -Math.PI / 2 + ringIdx * 0.42
+      nodes.forEach((node, idx) => {
+        const angle = (2 * Math.PI * idx) / nodes.length + offset
+        map.set(node.id, {
+          node,
+          x: CX + r * Math.cos(angle),
+          y: CY + r * Math.sin(angle),
+        })
       })
     })
     return map
@@ -77,6 +117,14 @@ export function GraphScreen() {
     if (!data) return []
     return data.edges.filter((e) => positioned.has(e.src) && positioned.has(e.dst))
   }, [data, positioned])
+
+  const focusId = hovered ?? selected?.id ?? null
+  const focusedEdge = (src: string, dst: string) =>
+    focusId !== null && (src === focusId || dst === focusId)
+
+  const kindsPresent = RING_ORDER.filter((k) =>
+    visibleNodes.some((n) => n.kind === k),
+  )
 
   return (
     <>
@@ -114,7 +162,7 @@ export function GraphScreen() {
         </label>
         {data && (
           <span className="muted">
-            {data.nodes.length} nodes · {data.edges.length} edges
+            {visibleNodes.length} nodes · {visibleEdges.length} edges
           </span>
         )}
       </div>
@@ -129,53 +177,86 @@ export function GraphScreen() {
       ) : (
         data && (
           <div className="graph-layout">
-            <svg viewBox="0 0 720 480" className="graph-canvas">
-              {visibleEdges.map((edge, idx) => {
-                const a = positioned.get(edge.src)
-                const b = positioned.get(edge.dst)
-                if (!a || !b) return null
-                return (
-                  <line
-                    key={`${edge.kind}-${edge.src}-${edge.dst}-${idx}`}
-                    x1={a.x}
-                    y1={a.y}
-                    x2={b.x}
-                    y2={b.y}
-                    stroke="#363d4a"
-                    strokeWidth={edge.kind === 'belongs_to' ? 1 : 1.8}
-                  />
-                )
-              })}
-              {Array.from(positioned.values()).map(({ node, x, y }) => {
-                const isSelected = selected?.id === node.id
-                const radius = node.kind === 'project' ? 20 : node.kind === 'message' ? 7 : 12
-                return (
-                  <g
-                    key={node.id}
-                    style={{ cursor: 'pointer' }}
-                    onClick={() => setSelected(node)}
-                  >
-                    <circle
-                      cx={x}
-                      cy={y}
-                      r={radius}
-                      fill={NODE_COLORS[node.kind]}
-                      stroke={isSelected ? '#ffffff' : '#14161a'}
-                      strokeWidth={isSelected ? 2.5 : 1.5}
+            <div>
+              <svg viewBox="0 0 840 640" className="graph-canvas">
+                {visibleEdges.map((edge, idx) => {
+                  const a = positioned.get(edge.src)
+                  const b = positioned.get(edge.dst)
+                  if (!a || !b) return null
+                  const active = focusedEdge(edge.src, edge.dst)
+                  const dimmed = focusId !== null && !active
+                  return (
+                    <line
+                      key={`${edge.kind}-${edge.src}-${edge.dst}-${idx}`}
+                      x1={a.x}
+                      y1={a.y}
+                      x2={b.x}
+                      y2={b.y}
+                      className={`graph-edge${active ? ' active' : ''}${dimmed ? ' dimmed' : ''}`}
+                      strokeWidth={edge.kind === 'belongs_to' ? 1 : 1.6}
                     />
-                    <text
-                      x={x}
-                      y={y + radius + 12}
-                      textAnchor="middle"
-                      fill="#cfd3da"
-                      fontSize="10"
+                  )
+                })}
+                {Array.from(positioned.values()).map(({ node, x, y }) => {
+                  const isSelected = selected?.id === node.id
+                  const isFocus = focusId === node.id
+                  const dimmed =
+                    focusId !== null &&
+                    !isFocus &&
+                    !visibleEdges.some(
+                      (e) =>
+                        focusedEdge(e.src, e.dst) &&
+                        (e.src === node.id || e.dst === node.id),
+                    )
+                  const radius = NODE_RADIUS[node.kind]
+                  return (
+                    <g
+                      key={node.id}
+                      className={`graph-node${dimmed ? ' dimmed' : ''}`}
+                      style={{ cursor: 'pointer' }}
+                      onClick={() => setSelected(node)}
+                      onMouseEnter={() => setHovered(node.id)}
+                      onMouseLeave={() => setHovered(null)}
                     >
-                      {node.id}
-                    </text>
-                  </g>
-                )
-              })}
-            </svg>
+                      <circle
+                        cx={x}
+                        cy={y}
+                        r={radius}
+                        fill={NODE_COLORS[node.kind]}
+                        stroke={isSelected ? '#ffffff' : isFocus ? '#e8eaee' : '#14161a'}
+                        strokeWidth={isSelected || isFocus ? 2.5 : 1.5}
+                      />
+                      {node.kind === 'project' ? (
+                        <text x={x} y={y + 4} textAnchor="middle" className="graph-label center">
+                          {node.id}
+                        </text>
+                      ) : (
+                        node.kind !== 'message' && (
+                          <text
+                            x={x}
+                            y={y + radius + 13}
+                            textAnchor="middle"
+                            className="graph-label"
+                          >
+                            {node.id}
+                          </text>
+                        )
+                      )}
+                    </g>
+                  )
+                })}
+              </svg>
+              <div className="graph-legend">
+                <span className="graph-legend-item">
+                  <i style={{ background: NODE_COLORS.project }} /> {KIND_LABELS.project}
+                </span>
+                {kindsPresent.map((k) => (
+                  <span key={k} className="graph-legend-item">
+                    <i style={{ background: NODE_COLORS[k] }} /> {KIND_LABELS[k]}
+                  </span>
+                ))}
+              </div>
+            </div>
 
             <aside className="card" style={{ marginTop: 0 }}>
               <strong>{selected ? `${selected.kind}: ${selected.id}` : 'Node Drawer'}</strong>
