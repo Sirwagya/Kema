@@ -1332,3 +1332,11 @@ tr:hover .row-edit, .row-edit:focus-within { opacity: 1; }
 .stat-bar { flex: 1; height: 100%; display: flex; align-items: flex-end; }
 .stat-bar div { width: 100%; background: #3a424f; border-radius: 4px; }
 .stat-bar:last-child div { background: #c9d1dd; }
+
+/* Accessibility: skip link, reduced motion safety net */
+.skip-link { position: absolute; left: -9999px; top: 0.5rem; z-index: 100; background: #262b35; color: #e8e6e3; padding: 0.45rem 0.9rem; border-radius: 10px; }
+.skip-link:focus { left: 0.75rem; }
+#main:focus { outline: none; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; scroll-behavior: auto !important; }
+}

@@ -67,6 +67,7 @@ export const api = {
       body: JSON.stringify({ username, password }),
     })
     if (res.status === 401) throw new Error('Invalid username or password.')
+    if (res.status === 429) throw new Error('Too many sign-in attempts. Wait a minute and try again.')
     if (!res.ok) {
       throw new Error(`Sign-in failed (server error ${res.status}). Check the backend is running the latest code and schema.`)
     }

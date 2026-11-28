@@ -15,6 +15,7 @@ export function AnimatedTurn({ animate = true, stagger = false, className, child
 
   useLayoutEffect(() => {
     if (!animate || !ref.current) return
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return
     const ctx = gsap.context(() => {
       gsap.fromTo(
         ref.current,
