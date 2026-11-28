@@ -53,77 +53,6 @@ class QueryResponse(BaseModel):
     context_injection_flag: bool = False
     latency_ms: int
     thread_id: str | None = None
-    can_request_access: bool = False
-    access_request_id: str | None = None
-
-
-class AccessRequestCreateIn(BaseModel):
-    question: str
-    reason: str | None = None
-    thread_id: str | None = None
-
-    @field_validator("question")
-    @classmethod
-    def req_question_non_empty(cls, v: str) -> str:
-        cleaned = v.strip()
-        if not cleaned:
-            raise ValueError("question must not be empty")
-        return cleaned
-
-
-class AccessRequestEmployeeOut(BaseModel):
-    request_id: str
-    requester_role: ViewerRole
-    question: str
-    reason: str | None = None
-    status: Literal["Pending", "Approved", "Denied", "Revoked"]
-    approver_label: str
-    granted_doc_id: str | None = None
-    granted_doc_title: str | None = None
-    decision_note: str | None = None
-    created_at: datetime
-    decided_at: datetime | None = None
-
-
-class AccessRequestAdminOut(BaseModel):
-    request_id: str
-    requester_role: ViewerRole
-    question: str
-    reason: str | None = None
-    thread_id: str | None = None
-    target_doc_id: str | None = None
-    target_doc_title: str | None = None
-    target_project_id: str | None = None
-    target_project_name: str | None = None
-    approver_person_id: str | None = None
-    approver_name: str | None = None
-    status: Literal["Pending", "Approved", "Denied", "Revoked"]
-    decision_note: str | None = None
-    created_at: datetime
-    decided_at: datetime | None = None
-
-
-class AccessRequestDecisionIn(BaseModel):
-    action: Literal["approve", "deny", "revoke"]
-    doc_id: str | None = None
-    decision_note: str | None = None
-
-
-class AdminDocAccessOut(BaseModel):
-    doc_id: str
-    project_id: str | None = None
-    project_name: str | None = None
-    title: str | None = None
-    status: str | None = None
-    visibility: Visibility
-    author_id: str | None = None
-    author_name: str | None = None
-    granted_roles: list[ViewerRole] = []
-
-
-class AdminDocAccessUpdateIn(BaseModel):
-    visibility: Visibility | None = None
-    grant_roles: list[ViewerRole] | None = None
 
 
 class ChatThreadCreateIn(BaseModel):
@@ -203,26 +132,6 @@ class DocumentOut(BaseModel):
     visibility: str | None
     supersedes_doc: str | None
     body: str | None
-
-
-class DocumentCreateIn(BaseModel):
-    project_id: str
-    title: str
-    status: DocStatus = "Approved"
-    visibility: Visibility = "Internal"
-    body: str
-    author_id: str | None = None
-    supersedes_doc: str | None = None
-    timestamp: datetime | None = None
-    doc_id: str | None = None
-
-    @field_validator("title", "body")
-    @classmethod
-    def text_non_empty(cls, v: str) -> str:
-        cleaned = v.strip()
-        if not cleaned:
-            raise ValueError("field must not be empty")
-        return cleaned
 
 
 class PersonOut(BaseModel):

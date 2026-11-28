@@ -6,7 +6,6 @@ the configured provider with automatic fallback to LocalHashEmbedder on error.
 """
 
 import re
-from datetime import datetime
 
 from sqlalchemy import text as sql_text
 from sqlalchemy.orm import Session
@@ -49,46 +48,6 @@ def _embed_with_fallback(texts: list[str]) -> list[list[float]]:
         return get_embedder().embed_batch(texts)
     except LlmError:
         return LocalHashEmbedder(dim=get_settings().embedding_dim).embed_batch(texts)
-
-
-def index_record_chunks(
-    db: Session,
-    *,
-    source_table: str,
-    source_id: str,
-    project_id: str | None,
-    visibility: str | None,
-    ts: datetime | None,
-    body: str | None,
-) -> int:
-    """Chunk and embed a single newly added document, message, or meeting."""
-    parts = chunk_body(body or "")
-    if not parts:
-        return 0
-    vectors = _embed_with_fallback(parts)
-    for part, vec in zip(parts, vectors):
-        db.add(
-            Chunk(
-                source_table=source_table,
-                source_id=source_id,
-                project_id=project_id,
-                visibility=visibility,
-                ts=ts,
-                body=part,
-                embedding=vec,
-            )
-        )
-    return len(parts)
-
-
-def next_prefixed_id(db: Session, table: str, col: str, prefix: str) -> str:
-    """Generate the next sequential ID like D101, P021, N021, T051, M501."""
-    rows = db.execute(
-        sql_text(f"SELECT {col} FROM {table} WHERE {col} ~ :pat"),
-        {"pat": f"^{re.escape(prefix)}[0-9]+$"},
-    ).scalars()
-    max_num = max((int(r[len(prefix) :]) for r in rows), default=0)
-    return f"{prefix}{max_num + 1:03d}"
 
 
 def rebuild_chunks(db: Session, embed, commit: bool = True) -> int:

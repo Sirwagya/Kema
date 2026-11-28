@@ -97,16 +97,9 @@ def _persist_and_respond(
     superseded_note: str | None = None,
     flagged_input: bool = False,
     flagged_context: bool = False,
-    can_request_access: bool | None = None,
-    access_request_id: str | None = None,
 ) -> QueryResponse:
     """Steps 10 & 11: log every query (answered or refused) and return the response."""
     latency_ms = int((time.perf_counter() - start) * 1000)
-    can_req = (
-        can_request_access
-        if can_request_access is not None
-        else bool(refused and req.viewer_role != "Manager")
-    )
     # Use plain INSERT without RETURNING so External/Staff can write audit rows
     # while SELECT on queries remains Manager-only under RLS.
     db.execute(
@@ -140,8 +133,6 @@ def _persist_and_respond(
         guardrail_flag=flagged_input,
         context_injection_flag=flagged_context,
         latency_ms=latency_ms,
-        can_request_access=can_req,
-        access_request_id=access_request_id,
     )
 
 def resolve_project(db: Session, question: str) -> str | None:
@@ -419,61 +410,6 @@ def _heuristic_query_plan(
             return QueryPlan(intent="project_query", project_id=hist_pid, search_query=question)
     return QueryPlan(intent="open_search", search_query=question)
 
-_ACCESS_REQUEST_RE = re.compile(
-    r"\b(?:request\s+(?:permission|access)|ask\s+(?:for\s+)?(?:permission|access)|"
-    r"grant\s+me\s+access|need\s+(?:permission|access)\s+(?:to|for)|"
-    r"can\s+i\s+(?:get|have|request)\s+(?:permission|access))\b",
-    re.I,
-)
-
-def _answer_access_request(
-    db: Session,
-    req: QueryRequest,
-    as_of: datetime,
-    start: float,
-    flagged_input: bool,
-) -> QueryResponse:
-    if req.viewer_role == "Manager":
-        msg = (
-            "You are viewing as **Manager** and already have access to all Internal "
-            "and Restricted documents across the workspace."
-        )
-        return _persist_and_respond(
-            db, req, as_of, msg, [], start, refused=False, flagged_input=flagged_input
-        )
-
-    from app.routers.access_requests import submit_access_request
-
-    prior_user = " ".join(
-        t.content for t in req.history[-4:] if t.role == "user"
-    )
-    search_text = f"{req.question}\n{prior_user}".strip()
-    created = submit_access_request(
-        db,
-        req.viewer_role,
-        search_text=search_text,
-        display_question=req.question,
-        thread_id=req.thread_id,
-    )
-    msg = (
-        f"Permission request **`{created.request_id}`** has been submitted.\n\n"
-        f"- **Routed to:** {created.approver_label}\n"
-        f"- **Status:** {created.status}\n\n"
-        f"Once a **Manager** approves this request in **Admin → Access Control**, "
-        f"you can re-ask your question here or view the unlocked document in **Documents**."
-    )
-    return _persist_and_respond(
-        db,
-        req,
-        as_of,
-        msg,
-        [],
-        start,
-        refused=False,
-        flagged_input=flagged_input,
-        access_request_id=created.request_id,
-    )
-
 def run_pipeline(db: Session, req: QueryRequest, llm: LlmProvider | None) -> QueryResponse:
     start = time.perf_counter()
     as_of = req.as_of or datetime.now(timezone.utc)
@@ -486,11 +422,7 @@ def run_pipeline(db: Session, req: QueryRequest, llm: LlmProvider | None) -> Que
     # Step 2: input guardrail (flagged is logged, never obeyed).
     flagged_input = guardrails.screen_input(req.question)
 
-    # Allow lower roles to request permission directly in chat even if they currently lack corpus access.
-    if not flagged_input and _ACCESS_REQUEST_RE.search(req.question):
-        return _answer_access_request(db, req, as_of, start, flagged_input)
-
-    # Step 3: ACL resolve (honoring both baseline access_rules and per-doc grants).
+    # Step 3: ACL resolve (baseline access_rules visibility per role).
     if not policy.has_any_corpus_access(db, req.viewer_role):
         return _persist_and_respond(
             db, req, as_of, MSG_NO_ACCESS, [], start, refused=True, flagged_input=flagged_input

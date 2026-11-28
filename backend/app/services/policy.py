@@ -34,13 +34,7 @@ def allowed_visibility(db: Session, viewer_role: str) -> list[str]:
 
 
 def has_any_corpus_access(db: Session, viewer_role: str) -> bool:
-    if allowed_visibility(db, viewer_role):
-        return True
-    found = db.execute(
-        text("SELECT 1 FROM doc_access_grants WHERE viewer_role = :r LIMIT 1"),
-        {"r": viewer_role},
-    ).first()
-    return found is not None
+    return bool(allowed_visibility(db, viewer_role))
 
 
 def can_read_doc(db: Session, viewer_role: str, doc_id: str, visibility: str | None) -> bool:

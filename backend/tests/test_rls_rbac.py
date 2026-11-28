@@ -84,20 +84,12 @@ def test_postgres_rls_blocks_staff_insert_into_documents():
         db.rollback()
 
 
-def test_api_rbac_forbids_non_managers_on_admin_eval_ingest_and_create():
+def test_api_rbac_forbids_non_managers_on_admin_eval_ingest():
     for role in ("External", "Staff"):
         headers = {"X-Viewer-Role": role}
         assert client.get("/api/admin/guardrail-log", headers=headers).status_code == 403
         assert client.post("/api/eval/run", headers=headers).status_code == 403
         assert client.get("/api/eval/runs", headers=headers).status_code == 403
-        assert (
-            client.post(
-                "/api/documents",
-                headers=headers,
-                json={"project_id": "P001", "title": "Denied", "body": "Denied"},
-            ).status_code
-            == 403
-        )
         assert (
             client.post(
                 "/api/ingest/dataset",

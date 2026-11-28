@@ -69,33 +69,6 @@ CREATE TABLE IF NOT EXISTS access_rules (
     allowed_visibility text[] NOT NULL     -- {} | {Internal} | {Internal,Restricted}
 );
 
--- Per-document role grants controlled by Manager/Admin.
-CREATE TABLE IF NOT EXISTS doc_access_grants (
-    doc_id text NOT NULL REFERENCES documents(doc_id) ON DELETE CASCADE,
-    viewer_role text NOT NULL CHECK (viewer_role IN ('External','Staff','Manager')),
-    granted_by text NOT NULL DEFAULT 'Manager',
-    created_at timestamptz NOT NULL DEFAULT now(),
-    PRIMARY KEY (doc_id, viewer_role)
-);
-
--- In-chat permission requests from lower-privilege roles to document owners / Managers.
-CREATE TABLE IF NOT EXISTS access_requests (
-    request_id text PRIMARY KEY,
-    requester_role text NOT NULL CHECK (requester_role IN ('External','Staff','Manager')),
-    question text NOT NULL,
-    reason text,
-    thread_id text,
-    target_doc_id text REFERENCES documents(doc_id) ON DELETE SET NULL,
-    target_project_id text REFERENCES projects(project_id) ON DELETE SET NULL,
-    approver_person_id text REFERENCES people(person_id) ON DELETE SET NULL,
-    status text NOT NULL DEFAULT 'Pending' CHECK (status IN ('Pending','Approved','Denied','Revoked')),
-    decision_note text,
-    created_at timestamptz NOT NULL DEFAULT now(),
-    decided_at timestamptz
-);
-
-CREATE INDEX IF NOT EXISTS idx_access_requests_status_created ON access_requests (status, created_at DESC);
-
 CREATE TABLE IF NOT EXISTS chunks (
     chunk_id bigserial PRIMARY KEY,
     source_table text,
@@ -112,8 +85,9 @@ CREATE INDEX IF NOT EXISTS idx_chunks_hnsw ON chunks USING hnsw (embedding vecto
 CREATE INDEX IF NOT EXISTS idx_chunks_tsv ON chunks USING gin (tsv);
 CREATE INDEX IF NOT EXISTS idx_chunks_source ON chunks (source_table, source_id);
 
--- Unified doc read predicate honoring both baseline role rules and per-doc grants.
--- SECURITY DEFINER reading only access_rules + doc_access_grants (never documents) avoids RLS recursion.
+-- Unified doc read predicate over the baseline role rules (access_rules).
+-- p_doc_id is accepted for call-site uniformity and future per-doc rules.
+-- SECURITY DEFINER reading only access_rules (never documents) avoids RLS recursion.
 CREATE OR REPLACE FUNCTION role_can_read_doc(
     p_viewer_role text, p_doc_id text, p_visibility text
 ) RETURNS boolean
@@ -122,10 +96,6 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
         SELECT 1 FROM access_rules
         WHERE viewer_role = p_viewer_role
           AND p_visibility = ANY(allowed_visibility)
-    ) OR EXISTS (
-        SELECT 1 FROM doc_access_grants
-        WHERE doc_id = p_doc_id
-          AND viewer_role = p_viewer_role
     );
 $$;
 
@@ -138,7 +108,7 @@ CREATE OR REPLACE FUNCTION current_approved_documents(
         SELECT d.* FROM documents d
         WHERE d.project_id = p_project_id
           AND d.status = 'Approved'
-          AND role_can_read_doc(p_viewer_role, d.doc_id, d.visibility)  -- ACL + per-doc grants
+          AND role_can_read_doc(p_viewer_role, d.doc_id, d.visibility)  -- role ACL
           AND d.timestamp <= p_as_of                                     -- as-of clock, inclusive
     )
     SELECT v.* FROM visible_approved v
@@ -191,7 +161,6 @@ GRANT USAGE ON SCHEMA public TO kema_app;
 GRANT SELECT ON people, projects, documents, messages, tasks, meetings, practice_queries, access_rules, chunks, queries, eval_runs TO kema_app;
 GRANT INSERT ON documents, chunks, queries, eval_runs TO kema_app;
 GRANT UPDATE ON documents, chunks TO kema_app;
-GRANT SELECT, INSERT, UPDATE, DELETE ON doc_access_grants, access_requests TO kema_app;
 GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO kema_app;
 
 CREATE OR REPLACE FUNCTION app_viewer_role() RETURNS text
@@ -252,80 +221,11 @@ BEGIN
     RETURN v_leaks;
 END $$;
 
-CREATE OR REPLACE FUNCTION resolve_access_request_target(p_search_text text)
-RETURNS TABLE(doc_id text, project_id text, approver_person_id text)
-LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public AS $$
-DECLARE
-    v_doc_match text[];
-    v_pid_match text[];
-    v_low text := lower(coalesce(p_search_text, ''));
-    v_pid text;
-    v_p record;
-    v_first text;
-    v_cand_pid text;
-    v_cand_count int := 0;
-BEGIN
-    v_doc_match := regexp_match(coalesce(p_search_text, ''), '\m(D\d{3}|FIXTURE\d+)\M', 'i');
-    IF v_doc_match IS NOT NULL THEN
-        RETURN QUERY
-        SELECT d.doc_id, d.project_id, d.author_id
-        FROM documents d
-        WHERE upper(d.doc_id) = upper(v_doc_match[1])
-        LIMIT 1;
-        IF FOUND THEN
-            RETURN;
-        END IF;
-    END IF;
-
-    v_pid_match := regexp_match(coalesce(p_search_text, ''), '\m(P\d{3})\M', 'i');
-    IF v_pid_match IS NOT NULL THEN
-        v_pid := upper(v_pid_match[1]);
-    ELSE
-        FOR v_p IN SELECT p.project_id, p.project FROM projects p LOOP
-            IF v_p.project IS NOT NULL AND position(lower(v_p.project) IN v_low) > 0 THEN
-                v_pid := v_p.project_id;
-                EXIT;
-            END IF;
-        END LOOP;
-        IF v_pid IS NULL THEN
-            FOR v_p IN SELECT p.project_id, p.project FROM projects p LOOP
-                IF v_p.project IS NOT NULL THEN
-                    v_first := lower(split_part(v_p.project, ' ', 1));
-                    IF v_first ~ '^[a-z0-9]{4,}$' AND v_low ~ ('\m' || v_first || '\M') THEN
-                        v_cand_pid := v_p.project_id;
-                        v_cand_count := v_cand_count + 1;
-                    END IF;
-                END IF;
-            END LOOP;
-            IF v_cand_count = 1 THEN
-                v_pid := v_cand_pid;
-            END IF;
-        END IF;
-    END IF;
-
-    IF v_pid IS NOT NULL THEN
-        RETURN QUERY
-        SELECT d.doc_id, d.project_id, d.author_id
-        FROM documents d
-        WHERE d.project_id = v_pid
-        ORDER BY (d.status = 'Approved') DESC, d.timestamp DESC
-        LIMIT 1;
-        IF FOUND THEN
-            RETURN;
-        END IF;
-        RETURN QUERY SELECT NULL::text, v_pid, NULL::text;
-        RETURN;
-    END IF;
-
-    RETURN;
-END $$;
-
 GRANT EXECUTE ON FUNCTION role_can_read_doc(text, text, text) TO kema_app;
 GRANT EXECUTE ON FUNCTION current_approved_documents(text, text, timestamptz) TO kema_app;
 GRANT EXECUTE ON FUNCTION app_viewer_role() TO kema_app;
 GRANT EXECUTE ON FUNCTION app_allowed_visibility() TO kema_app;
 GRANT EXECUTE ON FUNCTION find_restricted_leaks_sql(text, text[], text) TO kema_app;
-GRANT EXECUTE ON FUNCTION resolve_access_request_target(text) TO kema_app;
 
 -- Row-Level Security policies enforced on all role-scoped tables.
 ALTER TABLE documents ENABLE ROW LEVEL SECURITY;
@@ -469,34 +369,3 @@ CREATE POLICY chat_messages_role_policy ON chat_messages
     USING (viewer_role = (SELECT app_viewer_role()))
     WITH CHECK (viewer_role = (SELECT app_viewer_role()));
 
-ALTER TABLE doc_access_grants ENABLE ROW LEVEL SECURITY;
-ALTER TABLE doc_access_grants FORCE ROW LEVEL SECURITY;
-DROP POLICY IF EXISTS doc_access_grants_select_policy ON doc_access_grants;
-CREATE POLICY doc_access_grants_select_policy ON doc_access_grants
-    FOR SELECT TO kema_app
-    USING (viewer_role = (SELECT app_viewer_role()) OR (SELECT app_viewer_role()) = 'Manager');
-DROP POLICY IF EXISTS doc_access_grants_manage_policy ON doc_access_grants;
-CREATE POLICY doc_access_grants_manage_policy ON doc_access_grants
-    FOR ALL TO kema_app
-    USING ((SELECT app_viewer_role()) = 'Manager')
-    WITH CHECK ((SELECT app_viewer_role()) = 'Manager');
-
-ALTER TABLE access_requests ENABLE ROW LEVEL SECURITY;
-ALTER TABLE access_requests FORCE ROW LEVEL SECURITY;
-DROP POLICY IF EXISTS access_requests_select_policy ON access_requests;
-CREATE POLICY access_requests_select_policy ON access_requests
-    FOR SELECT TO kema_app
-    USING (requester_role = (SELECT app_viewer_role()) OR (SELECT app_viewer_role()) = 'Manager');
-DROP POLICY IF EXISTS access_requests_insert_policy ON access_requests;
-CREATE POLICY access_requests_insert_policy ON access_requests
-    FOR INSERT TO kema_app
-    WITH CHECK (requester_role = (SELECT app_viewer_role()));
-DROP POLICY IF EXISTS access_requests_manage_policy ON access_requests;
-CREATE POLICY access_requests_manage_policy ON access_requests
-    FOR UPDATE TO kema_app
-    USING ((SELECT app_viewer_role()) = 'Manager')
-    WITH CHECK ((SELECT app_viewer_role()) = 'Manager');
-DROP POLICY IF EXISTS access_requests_delete_policy ON access_requests;
-CREATE POLICY access_requests_delete_policy ON access_requests
-    FOR DELETE TO kema_app
-    USING ((SELECT app_viewer_role()) = 'Manager');

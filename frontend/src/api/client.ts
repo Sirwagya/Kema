@@ -4,15 +4,11 @@
 const API_BASE = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/$/, '')
 
 import type {
-  AccessRequestAdmin,
-  AccessRequestEmployee,
-  AdminDocAccess,
   Answer,
   ChatThreadDetail,
   ChatThreadSummary,
   ConversationTurn,
   Doc,
-  DocCreateInput,
   DocDetail,
   EvalReport,
   EvalRunSummary,
@@ -23,7 +19,6 @@ import type {
   PracticeQuery,
   ProjectSummary,
   ViewerRole,
-  Visibility,
 } from '../types'
 
 async function get<T>(
@@ -57,22 +52,6 @@ export const api = {
 
   document: (docId: string, viewerRole: ViewerRole) =>
     get<DocDetail>(`/api/documents/${docId}`, { viewer_role: viewerRole }, viewerRole),
-
-  createDocument: async (body: DocCreateInput, viewerRole: ViewerRole): Promise<Doc> => {
-    const res = await fetch(`${API_BASE}/api/documents`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'X-Viewer-Role': viewerRole,
-      },
-      body: JSON.stringify(body),
-    })
-    if (!res.ok) {
-      const detail = await res.text()
-      throw new Error(`create document failed (${res.status}): ${detail}`)
-    }
-    return res.json() as Promise<Doc>
-  },
 
   meetings: (viewerRole: ViewerRole, projectId?: string) =>
     get<Meeting[]>('/api/meetings', { viewer_role: viewerRole, project_id: projectId }, viewerRole),
@@ -169,70 +148,4 @@ export const api = {
     return res.json() as Promise<{ status: string; row_counts: Record<string, number> }>
   },
 
-  createAccessRequest: async (
-    body: { question: string; reason?: string; thread_id?: string | null },
-    viewerRole: ViewerRole,
-  ): Promise<AccessRequestEmployee> => {
-    const res = await fetch(`${API_BASE}/api/access-requests`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'X-Viewer-Role': viewerRole,
-      },
-      body: JSON.stringify(body),
-    })
-    if (!res.ok) throw new Error(`access request failed (${res.status})`)
-    return res.json() as Promise<AccessRequestEmployee>
-  },
-
-  myAccessRequests: (viewerRole: ViewerRole) =>
-    get<AccessRequestEmployee[]>('/api/access-requests', {}, viewerRole),
-
-  adminAccessRequests: (viewerRole: ViewerRole) =>
-    get<AccessRequestAdmin[]>('/api/admin/access-requests', {}, viewerRole),
-
-  decideAccessRequest: async (
-    requestId: string,
-    body: { action: 'approve' | 'deny' | 'revoke'; doc_id?: string | null; decision_note?: string },
-    viewerRole: ViewerRole,
-  ): Promise<AccessRequestAdmin> => {
-    const res = await fetch(`${API_BASE}/api/admin/access-requests/${requestId}/decide`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'X-Viewer-Role': viewerRole,
-      },
-      body: JSON.stringify(body),
-    })
-    if (!res.ok) {
-      const detail = await res.text()
-      throw new Error(`decision failed (${res.status}): ${detail}`)
-    }
-    return res.json() as Promise<AccessRequestAdmin>
-  },
-
-  adminDocsAccess: (
-    viewerRole: ViewerRole,
-    filters: { project_id?: string; visibility?: string; q?: string } = {},
-  ) => get<AdminDocAccess[]>('/api/admin/documents-access', filters, viewerRole),
-
-  updateDocAccess: async (
-    docId: string,
-    body: { visibility?: Visibility; grant_roles?: ViewerRole[] },
-    viewerRole: ViewerRole,
-  ): Promise<AdminDocAccess> => {
-    const res = await fetch(`${API_BASE}/api/admin/documents/${docId}/access`, {
-      method: 'PATCH',
-      headers: {
-        'Content-Type': 'application/json',
-        'X-Viewer-Role': viewerRole,
-      },
-      body: JSON.stringify(body),
-    })
-    if (!res.ok) {
-      const detail = await res.text()
-      throw new Error(`update access failed (${res.status}): ${detail}`)
-    }
-    return res.json() as Promise<AdminDocAccess>
-  },
 }

@@ -1,6 +1,4 @@
-import { useEffect, useState } from 'react'
 import { NavLink, useLocation, useNavigate } from 'react-router-dom'
-import { api } from '../api/client'
 import { useChat } from '../context/ChatContext'
 import { useRole } from '../context/RoleContext'
 import type { ViewerRole } from '../types'
@@ -15,30 +13,8 @@ const ROLE_DESCRIPTIONS: Record<ViewerRole, string> = {
 export function AppSidebar() {
   const { viewerRole, setViewerRole } = useRole()
   const { threads, activeThreadId, startNewChat, selectThread, removeThread } = useChat()
-  const [pendingRequestsCount, setPendingRequestsCount] = useState(0)
   const navigate = useNavigate()
   const location = useLocation()
-
-  useEffect(() => {
-    if (viewerRole !== 'Manager') {
-      setPendingRequestsCount(0)
-      return
-    }
-    let cancelled = false
-    api
-      .adminAccessRequests('Manager')
-      .then((reqs) => {
-        if (!cancelled) {
-          setPendingRequestsCount(reqs.filter((r) => r.status === 'Pending').length)
-        }
-      })
-      .catch(() => {
-        if (!cancelled) setPendingRequestsCount(0)
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [viewerRole, location.pathname])
 
   const handleNewChat = () => {
     startNewChat()
@@ -102,10 +78,7 @@ export function AppSidebar() {
                 to="/admin"
                 className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}
               >
-                <span>Admin</span>
-                {pendingRequestsCount > 0 && (
-                  <span className="nav-badge">{pendingRequestsCount}</span>
-                )}
+                Admin
               </NavLink>
             </>
           )}

@@ -1,9 +1,9 @@
-import { useEffect, useState, type FormEvent } from 'react'
+import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { api } from '../api/client'
 import { useRole } from '../context/RoleContext'
 import { StatusPill, VisibilityPill } from '../components/Pills'
-import type { Doc, DocStatus, ProjectSummary, Visibility } from '../types'
+import type { Doc, ProjectSummary } from '../types'
 
 export function LibraryScreen() {
   const { viewerRole } = useRole()
@@ -14,17 +14,6 @@ export function LibraryScreen() {
   const [visibility, setVisibility] = useState('')
   const [search, setSearch] = useState('')
   const [error, setError] = useState<string | null>(null)
-
-  const [showAdd, setShowAdd] = useState(false)
-  const [newProjectId, setNewProjectId] = useState('P001')
-  const [newTitle, setNewTitle] = useState('')
-  const [newStatus, setNewStatus] = useState<DocStatus>('Approved')
-  const [newVisibility, setNewVisibility] = useState<Visibility>('Internal')
-  const [newAuthorId, setNewAuthorId] = useState('U001')
-  const [newSupersedes, setNewSupersedes] = useState('')
-  const [newBody, setNewBody] = useState('')
-  const [addMessage, setAddMessage] = useState<string | null>(null)
-  const [saving, setSaving] = useState(false)
 
   const loadDocuments = () => {
     setError(null)
@@ -51,99 +40,9 @@ export function LibraryScreen() {
     loadDocuments()
   }, [viewerRole, project, status, visibility, search])
 
-  const handleCreate = async (e: FormEvent) => {
-    e.preventDefault()
-    setSaving(true)
-    setAddMessage(null)
-    try {
-      const created = await api.createDocument(
-        {
-          project_id: newProjectId,
-          title: newTitle,
-          status: newStatus,
-          visibility: newVisibility,
-          author_id: newAuthorId.trim() || null,
-          supersedes_doc: newSupersedes.trim() || null,
-          body: newBody,
-        },
-        viewerRole,
-      )
-      setAddMessage(`Added ${created.doc_id}`)
-      setNewTitle('')
-      setNewSupersedes('')
-      setNewBody('')
-      loadDocuments()
-    } catch (err) {
-      setAddMessage(String(err))
-    } finally {
-      setSaving(false)
-    }
-  }
-
   return (
     <>
-      <div className="toolbar" style={{ justifyContent: 'space-between' }}>
-        <h1 style={{ margin: 0 }}>Documents</h1>
-        {viewerRole === 'Manager' && (
-          <button type="button" onClick={() => setShowAdd((v) => !v)}>
-            {showAdd ? 'Close' : '+ New Document'}
-          </button>
-        )}
-      </div>
-
-      {viewerRole === 'Manager' && showAdd && (
-        <form className="card stack" onSubmit={(e) => void handleCreate(e)}>
-          <strong>New Document</strong>
-          <div className="toolbar">
-            <label>
-              Project{' '}
-              <input value={newProjectId} onChange={(e) => setNewProjectId(e.target.value)} style={{ width: 90 }} required />
-            </label>
-            <label>
-              Title <input value={newTitle} onChange={(e) => setNewTitle(e.target.value)} required />
-            </label>
-            <label>
-              Status{' '}
-              <select value={newStatus} onChange={(e) => setNewStatus(e.target.value as DocStatus)}>
-                {(['Approved', 'Draft', 'Unapproved', 'Reference'] as const).map((s) => (
-                  <option key={s} value={s}>{s}</option>
-                ))}
-              </select>
-            </label>
-            <label>
-              Visibility{' '}
-              <select value={newVisibility} onChange={(e) => setNewVisibility(e.target.value as Visibility)}>
-                <option value="Internal">Internal</option>
-                <option value="Restricted">Restricted</option>
-              </select>
-            </label>
-            <label>
-              Author <input value={newAuthorId} onChange={(e) => setNewAuthorId(e.target.value)} style={{ width: 80 }} />
-            </label>
-            <label>
-              Supersedes{' '}
-              <input
-                value={newSupersedes}
-                onChange={(e) => setNewSupersedes(e.target.value)}
-                placeholder="D003"
-                style={{ width: 90 }}
-              />
-            </label>
-          </div>
-          <textarea
-            value={newBody}
-            onChange={(e) => setNewBody(e.target.value)}
-            placeholder="Document body…"
-            required
-          />
-          <div className="toolbar">
-            <button type="submit" className="primary" disabled={saving}>
-              {saving ? 'Saving…' : 'Save Document'}
-            </button>
-            {addMessage && <span className="muted">{addMessage}</span>}
-          </div>
-        </form>
-      )}
+      <h1>Documents</h1>
 
       <div className="toolbar">
         <select value={project} onChange={(e) => setProject(e.target.value)}>

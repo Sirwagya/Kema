@@ -1,14 +1,13 @@
-from datetime import datetime, timedelta, timezone
+from datetime import datetime
 
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from app.db.session import activate_rls, get_db, require_manager, resolve_viewer_role
-from app.models import Document, Person, Project
+from app.db.session import activate_rls, get_db, resolve_viewer_role
+from app.models import Document
 from app.schemas import (
     DocStatus,
-    DocumentCreateIn,
     DocumentDetailOut,
     DocumentOut,
     MeetingOut,
@@ -17,66 +16,8 @@ from app.schemas import (
     ViewerRole,
     Visibility,
 )
-from app.services.chunking import index_record_chunks, next_prefixed_id
 
 router = APIRouter(prefix="/api", tags=["documents"])
-IST_TZ = timezone(timedelta(hours=5, minutes=30), name="IST")
-
-
-@router.post("/documents", response_model=DocumentOut, status_code=201)
-def create_document(
-    payload: DocumentCreateIn,
-    _manager: ViewerRole = Depends(require_manager),
-    db: Session = Depends(get_db),
-) -> DocumentOut:
-    """Add a single document incrementally and index its chunks (Manager only)."""
-    activate_rls(db, "Manager")
-    if db.get(Project, payload.project_id) is None:
-        raise HTTPException(status_code=404, detail=f"project_id '{payload.project_id}' not found")
-    if payload.author_id and db.get(Person, payload.author_id) is None:
-        raise HTTPException(status_code=404, detail=f"author_id '{payload.author_id}' not found")
-
-    doc_id = (payload.doc_id or "").strip() or next_prefixed_id(db, "documents", "doc_id", "D")
-    if db.get(Document, doc_id) is not None:
-        raise HTTPException(status_code=409, detail=f"doc_id '{doc_id}' already exists")
-
-    if payload.supersedes_doc:
-        if payload.supersedes_doc == doc_id:
-            raise HTTPException(status_code=422, detail="supersedes_doc cannot reference itself")
-        if db.get(Document, payload.supersedes_doc) is None:
-            raise HTTPException(
-                status_code=404, detail=f"supersedes_doc '{payload.supersedes_doc}' not found"
-            )
-
-    ts = payload.timestamp or datetime.now(IST_TZ)
-    if ts.tzinfo is None:
-        ts = ts.replace(tzinfo=IST_TZ)
-
-    doc = Document(
-        doc_id=doc_id,
-        project_id=payload.project_id,
-        title=payload.title,
-        status=payload.status,
-        timestamp=ts,
-        author_id=payload.author_id,
-        visibility=payload.visibility,
-        supersedes_doc=payload.supersedes_doc,
-        body=payload.body,
-    )
-    db.add(doc)
-    db.flush()
-    index_record_chunks(
-        db,
-        source_table="documents",
-        source_id=doc.doc_id,
-        project_id=doc.project_id,
-        visibility=doc.visibility,
-        ts=doc.timestamp,
-        body=doc.body,
-    )
-    db.commit()
-    db.refresh(doc)
-    return DocumentOut.model_validate(doc, from_attributes=True)
 
 
 @router.get("/documents", response_model=list[DocumentOut])
