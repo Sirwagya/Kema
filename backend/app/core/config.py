@@ -1,6 +1,7 @@
 from functools import lru_cache
 from pathlib import Path
 
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 _BACKEND_ENV = Path(__file__).resolve().parents[2] / ".env"
@@ -14,7 +15,7 @@ class Settings(BaseSettings):
         extra="ignore",
     )
 
-    database_url: str = "postgresql+psycopg://kema:kema@localhost:5432/kema"
+    database_url: str = "postgresql+psycopg://kema@localhost:5432/kema"
     allowed_origins: str = "http://localhost:5173"
 
     # Provider interface: 'groq', 'gemini', 'openai', or 'local'.
@@ -28,6 +29,9 @@ class Settings(BaseSettings):
     llm_model: str = ""
     embedding_model: str = ""
     embedding_dim: int = 1536
+    # Seeded demo accounts (manager/staff/external). Set KEMA_DEMO_AUTH=0
+    # on any real deployment so those logins stop working.
+    demo_auth: bool = Field(default=True, alias="KEMA_DEMO_AUTH")
 
     @property
     def origins(self) -> list[str]:

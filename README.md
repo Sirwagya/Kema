@@ -14,8 +14,9 @@ frontend/   React (Vite, TypeScript): Ask, Library, Doc detail, Graph, Eval, Adm
 ## Running locally
 
 ```bash
-# 1. Database
-docker compose up -d db
+# 1. Database - either a free Neon project (set DATABASE_URL to its pooled
+#    connection string), or a throwaway local container:
+docker compose --profile local up -d db   # needs KEMA_DB_PASSWORD in .env
 
 # 2. Backend
 cd backend
@@ -39,15 +40,28 @@ npm run dev                                 # http://localhost:5173
 
 Production runs on minimal infrastructure (no Redis, no Kafka):
 
-- **Backend + Postgres: one Oracle Cloud Always Free VM.** Postgres runs in
-  the compose `db` service (pgvector image); the backend container applies
-  `app/db/schema.sql` on start and serves on port 8000. Open the port in the
-  VM's security list / firewall.
+- **Database: Neon serverless Postgres.** pgvector is supported; the backend
+  applies `app/db/schema.sql` on start, which enables the `vector` extension.
+  Create a project in the Neon console and copy the pooled connection string.
+  Note: Neon's free tier scales to zero, so the first request after an idle
+  stretch takes a few extra seconds while the database wakes.
+- **Backend: one Oracle Cloud Always Free VM.** The backend container serves
+  on port 8000 and connects to Neon over TLS. Open the port in the VM's
+  security list / firewall.
 - **Frontend: Cloudflare Pages** as a static build.
 
+Before deploying, set these in the VM's `.env` (see `.env.example`):
+
+- `DATABASE_URL` - the pooled Neon connection string (includes its own
+  credentials and `sslmode=require`; nothing database-related is committed).
+- `KEMA_DEMO_AUTH=0` - disables the seeded demo accounts (manager/staff/external,
+  password `kema2026`). They exist for local judging only; on a real deployment
+  they must be off, and any real users should be created with their own
+  usernames and strong passwords (role from the Bearer token is authoritative).
+
 ```bash
-# On the VM (backend + db):
-docker compose up -d db backend
+# On the VM (backend; the database is Neon, not a local container):
+docker compose up -d backend
 # ingest once (or use the Admin screen):
 docker compose exec backend python scripts/ingest_dataset.py /path/to/PS01.xlsx
 

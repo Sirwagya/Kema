@@ -1,9 +1,17 @@
+# Database: Neon serverless Postgres (pgvector supported). Set DATABASE_URL in
+# .env to the pooled connection string from the Neon console - the backend
+# applies app/db/schema.sql on start, which enables the vector extension.
+#
+# Local/offline dev only: `docker compose --profile local up db` starts a
+# throwaway local Postgres (set KEMA_DB_PASSWORD in .env, and point
+# DATABASE_URL at postgresql+psycopg://kema:<password>@localhost:5432/kema).
 services:
   db:
+    profiles: ["local"]
     image: pgvector/pgvector:pg17
     environment:
       POSTGRES_USER: kema
-      POSTGRES_PASSWORD: kema
+      POSTGRES_PASSWORD: ${KEMA_DB_PASSWORD:?Set KEMA_DB_PASSWORD in .env (local dev only, see .env.example)}
       POSTGRES_DB: kema
     ports:
       - "5432:5432"
@@ -18,15 +26,13 @@ services:
   backend:
     build: ./backend
     environment:
-      DATABASE_URL: postgresql+psycopg://kema:kema@db:5432/kema
+      DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL in .env (Neon connection string, see .env.example)}
       ALLOWED_ORIGINS: http://localhost:5173
+      KEMA_DEMO_AUTH: ${KEMA_DEMO_AUTH:-}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       LLM_PROVIDER: ${LLM_PROVIDER:-}
       LLM_MODEL: ${LLM_MODEL:-}
       EMBEDDING_MODEL: ${EMBEDDING_MODEL:-}
-    depends_on:
-      db:
-        condition: service_healthy
     ports:
       - "8000:8000"
 
