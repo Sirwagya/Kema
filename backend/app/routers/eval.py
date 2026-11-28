@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from app.db.session import get_db, require_manager
+from app.db.session import get_db, resolve_optional_viewer_role
 from app.schemas import EvalReportOut, EvalResultOut, QueryRequest, QueryResponse, ViewerRole
 from app.services import guardrails
 from app.services.llm import LlmError, get_llm
@@ -183,7 +183,7 @@ def evaluate_practice_queries(db: Session, llm) -> EvalReportOut:
 
 @router.post("/run", response_model=EvalReportOut)
 def run_eval(
-    _manager: ViewerRole = Depends(require_manager),
+    _role: ViewerRole = Depends(resolve_optional_viewer_role),
     db: Session = Depends(get_db),
 ) -> EvalReportOut:
     try:
@@ -195,7 +195,7 @@ def run_eval(
 
 @router.get("/runs")
 def list_runs(
-    _manager: ViewerRole = Depends(require_manager),
+    _role: ViewerRole = Depends(resolve_optional_viewer_role),
     db: Session = Depends(get_db),
 ) -> list[dict]:
     rows = db.execute(
@@ -210,7 +210,7 @@ def list_runs(
 @router.get("/runs/{run_id}", response_model=EvalReportOut)
 def get_run(
     run_id: int,
-    _manager: ViewerRole = Depends(require_manager),
+    _role: ViewerRole = Depends(resolve_optional_viewer_role),
     db: Session = Depends(get_db),
 ) -> EvalReportOut:
     row = db.execute(

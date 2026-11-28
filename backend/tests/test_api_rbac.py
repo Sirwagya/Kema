@@ -36,12 +36,10 @@ def _local_mode(monkeypatch):
     get_settings.cache_clear()
 
 
-def test_api_rbac_forbids_non_managers_on_admin_eval_ingest():
+def test_api_rbac_forbids_non_managers_on_admin_and_ingest():
     for role in ("External", "Staff"):
         headers = {"X-Viewer-Role": role}
         assert client.get("/api/admin/guardrail-log", headers=headers).status_code == 403
-        assert client.post("/api/eval/run", headers=headers).status_code == 403
-        assert client.get("/api/eval/runs", headers=headers).status_code == 403
         assert (
             client.post(
                 "/api/ingest/dataset",
@@ -51,10 +49,12 @@ def test_api_rbac_forbids_non_managers_on_admin_eval_ingest():
             == 403
         )
 
-    # Manager succeeds on admin + eval endpoints.
+    # Manager succeeds on admin endpoints; eval is open to every role (Q6:
+    # a judge must never hit a role wall on the eval dashboard).
     mgr = {"X-Viewer-Role": "Manager"}
     assert client.get("/api/admin/guardrail-log", headers=mgr).status_code == 200
-    assert client.get("/api/eval/runs", headers=mgr).status_code == 200
+    for role in ("External", "Staff", "Manager"):
+        assert client.get("/api/eval/runs", headers={"X-Viewer-Role": role}).status_code == 200
 
 
 def test_catalog_access_queries_per_role():

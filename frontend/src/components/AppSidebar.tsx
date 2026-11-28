@@ -60,27 +60,25 @@ export function AppSidebar() {
               Documents
             </NavLink>
           )}
+          <NavLink
+            to="/graph"
+            className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}
+          >
+            Graph
+          </NavLink>
+          <NavLink
+            to="/eval"
+            className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}
+          >
+            Eval
+          </NavLink>
           {viewerRole === 'Manager' && (
-            <>
-              <NavLink
-                to="/graph"
-                className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}
-              >
-                Graph
-              </NavLink>
-              <NavLink
-                to="/eval"
-                className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}
-              >
-                Eval
-              </NavLink>
-              <NavLink
-                to="/admin"
-                className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}
-              >
-                Admin
-              </NavLink>
-            </>
+            <NavLink
+              to="/admin"
+              className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}
+            >
+              Admin
+            </NavLink>
           )}
         </nav>
       </div>
