@@ -3,7 +3,8 @@ import { Link, useParams, useSearchParams } from 'react-router-dom'
 import { api } from '../api/client'
 import { useRole } from '../context/RoleContext'
 import { StatusPill, VisibilityPill } from '../components/Pills'
-import type { Doc, DocDetail } from '../types'
+import { AuditTable } from '../components/AuditTable'
+import type { Doc, DocDetail, DocumentAudit } from '../types'
 
 function docLabel(d: Doc, headApprovedId: string | undefined): string {
   if (d.status === 'Draft' || d.status === 'Unapproved') return 'Not approved'
@@ -22,6 +23,7 @@ export function DocDetailScreen() {
   const [saving, setSaving] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
   const [saved, setSaved] = useState(false)
+  const [audit, setAudit] = useState<DocumentAudit[]>([])
   const isManager = viewerRole === 'Manager'
   const editing = isManager && params.get('edit') === '1'
 
@@ -46,6 +48,11 @@ export function DocDetailScreen() {
       setSaveError(null)
     }
   }, [doc?.doc_id, editing])
+
+  useEffect(() => {
+    if (docId && isManager) api.documentAudit(viewerRole, docId).then(setAudit).catch(() => setAudit([]))
+    else setAudit([])
+  }, [docId, isManager, viewerRole, doc?.title, doc?.status, doc?.visibility, doc?.body])
 
   const setEditing = (on: boolean) => {
     const next = new URLSearchParams(params)
@@ -175,6 +182,13 @@ export function DocDetailScreen() {
           </div>
         ))}
       </div>
+
+      {isManager && audit.length > 0 && (
+        <>
+          <h2>Edit history</h2>
+          <AuditTable rows={audit} />
+        </>
+      )}
 
       {doc.related_tasks.length > 0 && (
         <>

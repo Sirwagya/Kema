@@ -1,19 +1,22 @@
 import { useCallback, useEffect, useState } from 'react'
 import { api } from '../api/client'
 import { useRole } from '../context/RoleContext'
-import type { GuardrailLogEntry } from '../types'
+import { AuditTable } from '../components/AuditTable'
+import type { DocumentAudit, GuardrailLogEntry } from '../types'
 
 export function AdminScreen() {
   const { viewerRole } = useRole()
 
   const [health, setHealth] = useState<{ row_counts: Record<string, number>; embedding_coverage: number } | null>(null)
   const [log, setLog] = useState<GuardrailLogEntry[]>([])
+  const [audit, setAudit] = useState<DocumentAudit[]>([])
   const [message, setMessage] = useState<string | null>(null)
   const [ingesting, setIngesting] = useState(false)
 
   const refreshSystem = useCallback(() => {
     api.health().then(setHealth).catch(() => setHealth(null))
     api.guardrailLog(viewerRole).then(setLog).catch(() => setLog([]))
+    api.documentAudit(viewerRole).then(setAudit).catch(() => setAudit([]))
   }, [viewerRole])
 
   useEffect(() => {
@@ -95,6 +98,9 @@ export function AdminScreen() {
           </table>
         </section>
       )}
+
+      <h2>Document Edit Audit ({audit.length})</h2>
+      <AuditTable rows={audit} showDoc />
 
       <h2>Guardrail & Refusal Log ({log.length})</h2>
       <table>

@@ -11,6 +11,7 @@ import type {
   ChatThreadSummary,
   ConversationTurn,
   Doc,
+  DocumentAudit,
   DocDetail,
   EvalReport,
   EvalRunSummary,
@@ -191,6 +192,11 @@ export const api = {
 
   guardrailLog: (viewerRole: ViewerRole, limit = 50) =>
     get<GuardrailLogEntry[]>('/api/admin/guardrail-log', { limit: String(limit) }, viewerRole),
+
+  documentAudit: (viewerRole: ViewerRole, docId?: string) =>
+    docId
+      ? get<DocumentAudit[]>(`/api/documents/${encodeURIComponent(docId)}/audit`, {}, viewerRole)
+      : get<DocumentAudit[]>('/api/admin/document-audit', {}, viewerRole),
 
   ingest: async (
     file: File,

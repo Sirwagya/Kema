@@ -194,3 +194,12 @@ export interface GuardrailLogEntry {
   latency_ms: number | null
   created_at: string | null
 }
+
+export interface DocumentAudit {
+  audit_id: number
+  doc_id: string
+  actor: string
+  actor_role: string
+  changes: Record<string, { from?: string | null; to?: string | null; from_chars?: number; to_chars?: number }>
+  created_at: string
+}
