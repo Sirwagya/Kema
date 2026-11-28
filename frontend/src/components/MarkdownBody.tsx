@@ -7,7 +7,7 @@ interface Props {
   content: string
 }
 
-function preprocessMarkdown(raw: string): string {
+export function preprocessMarkdown(raw: string): string {
   // Clean HTML <br> tags inside Markdown table cells (which CommonMark leaves literal).
   const normalizedLines = raw.replace(/\r\n/g, '\n').split('\n').map((line) =>
     line.trim().startsWith('|') ? line.replace(/<br\s*\/?>/gi, ' · ') : line,
