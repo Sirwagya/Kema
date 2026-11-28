@@ -23,7 +23,7 @@ function messageToAnswer(m: ChatMessage): Answer {
 }
 
 export function AskScreen() {
-  const { session, viewerRole, asOf, setAsOf } = useRole()
+  const { session, viewerRole } = useRole()
   const { activeThreadId, messages, loadingThread, appendExchange } = useChat()
 
   const [question, setQuestion] = useState('')
@@ -32,7 +32,6 @@ export function AskScreen() {
   const [pendingQuestion, setPendingQuestion] = useState<string | null>(null)
   const [slowSearch, setSlowSearch] = useState(false)
   const [error, setError] = useState<string | null>(null)
-  const [showDatePicker, setShowDatePicker] = useState(false)
 
   const streamEndRef = useRef<HTMLDivElement | null>(null)
   const textareaRef = useRef<HTMLTextAreaElement | null>(null)
@@ -64,7 +63,7 @@ export function AskScreen() {
   const sendMessage = async (
     q: string,
     role: ViewerRole = viewerRole,
-    asOfRaw: string = asOf,
+    asOfRaw: string = '',
   ) => {
     const trimmed = q.trim()
     if (!trimmed || loading) return
@@ -98,7 +97,7 @@ export function AskScreen() {
   }
 
   const pick = (q: PracticeQuery) => {
-    void sendMessage(q.question, viewerRole, asOf || q.as_of)
+    void sendMessage(q.question, viewerRole, q.as_of ?? '')
   }
 
   const handleKeyDown = (e: KeyboardEvent<HTMLTextAreaElement>) => {
@@ -191,6 +190,7 @@ export function AskScreen() {
         {error && <p className="error" style={{ margin: '0 0 0.5rem' }}>{error}</p>}
         <BorderBeam size="line" colorVariant="mono" staticColors duration={4.5} borderRadius={20} strength={0.7}>
         <div className="chat-composer">
+          <div className="composer-bar">
           <textarea
             ref={textareaRef}
             rows={1}
@@ -203,31 +203,6 @@ export function AskScreen() {
             placeholder="Message Kema…"
             disabled={loading}
           />
-          <div className="composer-bar">
-            <div className="composer-left">
-              <button
-                type="button"
-                className="date-toggle-btn"
-                title="Answer as of a past date"
-                onClick={() => setShowDatePicker((v) => !v)}
-              >
-                {asOf ? `As of ${asOf.slice(0, 10)}` : 'As of: Latest'}
-              </button>
-              {showDatePicker && (
-                <>
-                  <input
-                    type="datetime-local"
-                    value={asOf}
-                    onChange={(e) => setAsOf(e.target.value)}
-                  />
-                  {asOf && (
-                    <button type="button" className="date-toggle-btn" onClick={() => setAsOf('')}>
-                      Reset
-                    </button>
-                  )}
-                </>
-              )}
-            </div>
             <button
               type="button"
               className="send-btn"
