@@ -22,11 +22,24 @@ export function AdminScreen() {
 
   const upload = async (file: File) => {
     setIngesting(true)
-    setMessage('Ingesting…')
+    setMessage('Ingest queued…')
     try {
-      const res = await api.ingest(file, viewerRole)
-      const total = Object.values(res.row_counts).reduce((a, b) => a + b, 0)
-      setMessage(`Ingested successfully (${total} total rows/chunks)`)
+      const job = await api.ingest(file, viewerRole)
+      // Poll the in-process job until it finishes.
+      for (;;) {
+        await new Promise((r) => setTimeout(r, 1500))
+        const status = await api.ingestJob(job.job_id, viewerRole)
+        if (status.status === 'done') {
+          const total = Object.values(status.row_counts ?? {}).reduce((a, b) => a + b, 0)
+          setMessage(`Ingested successfully (${total} total rows/chunks)`)
+          break
+        }
+        if (status.status === 'error') {
+          setMessage(status.error ?? 'Ingest failed')
+          break
+        }
+        setMessage('Ingesting…')
+      }
       refreshSystem()
     } catch (e) {
       setMessage(String(e))

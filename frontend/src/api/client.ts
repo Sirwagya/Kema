@@ -136,7 +136,7 @@ export const api = {
   ingest: async (
     file: File,
     viewerRole: ViewerRole,
-  ): Promise<{ status: string; row_counts: Record<string, number> }> => {
+  ): Promise<{ job_id: string; status: string }> => {
     const form = new FormData()
     form.append('file', file)
     const res = await fetch(`${API_BASE}/api/ingest/dataset`, {
@@ -145,7 +145,14 @@ export const api = {
       body: form,
     })
     if (!res.ok) throw new Error(`ingest failed: ${res.status}`)
-    return res.json() as Promise<{ status: string; row_counts: Record<string, number> }>
+    return res.json() as Promise<{ job_id: string; status: string }>
   },
+
+  ingestJob: (jobId: string, viewerRole: ViewerRole) =>
+    get<{ job_id: string; status: string; row_counts?: Record<string, number> | null; error?: string | null }>(
+      `/api/ingest/jobs/${jobId}`,
+      {},
+      viewerRole,
+    ),
 
 }

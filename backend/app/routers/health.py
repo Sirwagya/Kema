@@ -1,8 +1,9 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Response
 from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
+from app.core.cache import cache
 from app.db.session import get_db
 from app.schemas import HealthOut
 
@@ -34,7 +35,14 @@ EXPECTED_COUNTS = {
 
 
 @router.get("/health", response_model=HealthOut)
-def health(db: Session = Depends(get_db)) -> HealthOut:
+def health(response: Response, db: Session = Depends(get_db)) -> HealthOut:
+    # Row counts change only on ingest (which clears the cache), so a short
+    # TTL keeps this cheap without going stale in practice.
+    response.headers["Cache-Control"] = "max-age=15"
+    return cache.get_or_set("health", 15.0, lambda: _health(db))
+
+
+def _health(db: Session) -> HealthOut:
     try:
         row_counts = {
             t: db.execute(text(f"SELECT count(*) FROM {t}")).scalar_one() for t in ROW_COUNT_TABLES
