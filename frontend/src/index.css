@@ -13,12 +13,14 @@ h1 { margin: 0 0 1rem; font-size: 1.4rem; letter-spacing: -0.015em; }
 h2 { margin: 1.5rem 0 0.65rem; font-size: 1.05rem; letter-spacing: -0.01em; }
 a { color: #b9c3d0; }
 
+/* 60-30-10: 60% base #14161a (page/sidebar), 30% surfaces #1a1e26 / #262b35 / hover #2d3340 (same hue),
+   10% accent silver #c9d1dd only on CTAs and active states (send button, primary buttons, focus). */
 ::selection { background: #3a414d; }
 
 ::-webkit-scrollbar { width: 10px; height: 10px; }
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb {
-  background: #2b303b;
+  background: #262b35;
   border-radius: 10px;
   border: 2px solid #14161a;
 }
@@ -55,7 +57,7 @@ a { color: #b9c3d0; }
   width: 26px;
   height: 26px;
   border-radius: 11px;
-  background: #2b323d;
+  background: #262b35;
   border: 1px solid #4a5260;
   color: #ffffff;
   display: inline-flex;
@@ -106,11 +108,11 @@ a { color: #b9c3d0; }
   transition: background 0.15s ease, color 0.15s ease;
 }
 .nav-link:hover {
-  background: #181c24;
+  background: #1a1e26;
   color: #e8eaef;
 }
 .nav-link.active {
-  background: #232833;
+  background: #1a1e26;
   color: #ffffff;
   border: 1px solid #313845;
 }
@@ -148,11 +150,11 @@ a { color: #b9c3d0; }
   border-radius: 18px;
 }
 .thread-row:hover {
-  background: #181c24;
+  background: #1a1e26;
 }
 .thread-row { position: relative; }
 .thread-row.active {
-  background: #1e232c;
+  background: #262b35;
 }
 
 .thread-btn {
@@ -217,9 +219,9 @@ a { color: #b9c3d0; }
   width: 32px;
   height: 32px;
   border-radius: 999px;
-  background: #1d2a40;
-  border: 1px solid #355485;
-  color: #dce9ff;
+  background: #262b35;
+  border: 1px solid #3a414d;
+  color: #e8eaef;
   font-weight: 700;
   font-size: 0.85rem;
   display: flex;
@@ -259,7 +261,7 @@ a { color: #b9c3d0; }
   border-radius: 10px;
 }
 .role-pill.active {
-  background: #2b323d;
+  background: #262b35;
   border-color: #5b6474;
   color: #ffffff;
   font-weight: 600;
@@ -380,7 +382,7 @@ a { color: #b9c3d0; }
   cursor: pointer;
 }
 .mode-menu-item:hover {
-  background: #313845;
+  background: #2d3340;
 }
 .mode-menu-item.active {
   color: #f2f4f8;
@@ -489,7 +491,7 @@ main {
 .ask-card:hover:not(:disabled) {
   border-color: #4a5260;
   transform: translateY(-2px);
-  background: #1d2129;
+  background: #1a1e26;
 }
 .ask-card-title {
   font-size: 0.85rem;
@@ -523,7 +525,7 @@ main {
 
 .user-bubble {
   max-width: 78%;
-  background: #2b303a;
+  background: #262b35;
   color: #f3f6fc;
   padding: 0.65rem 0.95rem;
   border-radius: 18px 18px 5px 18px;
@@ -614,7 +616,7 @@ main {
   padding: 0.28rem 0.65rem;
 }
 .date-toggle-btn:hover:not(:disabled) {
-  background: #232833;
+  background: #1a1e26;
   color: #c9ced8;
   border-color: transparent;
 }
@@ -642,7 +644,7 @@ main {
 .send-btn:hover:not(:disabled) { background: #eef1f6; }
 .send-btn:active:not(:disabled) { transform: scale(0.94); }
 .send-btn:disabled {
-  background: #2a2f3a;
+  background: #262b35;
   color: #5b6474;
   opacity: 1;
 }
@@ -664,7 +666,7 @@ main {
 }
 
 input, select, textarea, button {
-  background: #1d2026;
+  background: #1a1e26;
   color: #e8e6e3;
   border: 1px solid #32363f;
   border-radius: 10px;
@@ -697,7 +699,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-
 }
 
 .card {
-  background: #191c22;
+  background: #1a1e26;
   border: 1px solid #272b33;
   border-radius: 14px;
   padding: 1rem;
@@ -790,7 +792,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-
   margin-bottom: 0.3rem;
 }
 .md-code {
-  background: #232834;
+  background: #1a1e26;
   border: 1px solid #323949;
   border-radius: 8px;
   padding: 0.1rem 0.38rem;
@@ -869,7 +871,7 @@ a.md-link[href*="meeting="]:hover {
   font-size: 0.88rem;
 }
 .md-table th {
-  background: #1f232c;
+  background: #1a1e26;
   color: #aeb5c2;
   padding: 0.5rem 0.7rem;
 }
@@ -948,11 +950,10 @@ a.md-link[href*="meeting="]:hover {
 .banner-warn::before { content: "\26A0"; font-size: 0.9em; }
 
 .refusal {
-  background: #24262c;
-  border: 1px solid #3a3f49;
+  background: none;
+  border: 0;
   color: #dfe3ea;
-  border-radius: 10px;
-  padding: 0.75rem;
+  padding: 0;
 }
 
 .superseded-note {
@@ -1013,7 +1014,7 @@ pre.doc-body {
 .progress-bar {
   width: 100%;
   height: 10px;
-  background: #252932;
+  background: #1a1e26;
   border-radius: 999px;
   overflow: hidden;
   margin-top: 0.4rem;
@@ -1111,7 +1112,7 @@ pre.doc-body {
 .login-card {
   width: 100%;
   max-width: 400px;
-  background: #191c22;
+  background: #1a1e26;
   border: 1px solid #272b33;
   border-radius: 20px;
   padding: 2rem 1.75rem 1.5rem;
