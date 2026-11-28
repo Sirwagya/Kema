@@ -121,3 +121,11 @@ CREATE TABLE IF NOT EXISTS queries (
     latency_ms integer,
     created_at timestamptz NOT NULL DEFAULT now()
 );
+
+CREATE TABLE IF NOT EXISTS eval_runs (
+    run_id bigserial PRIMARY KEY,
+    ran_at timestamptz NOT NULL DEFAULT now(),
+    passed_count integer NOT NULL,
+    total integer NOT NULL,
+    results jsonb NOT NULL
+);

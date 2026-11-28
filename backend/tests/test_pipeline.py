@@ -138,3 +138,22 @@ def test_eval_run_all_14():
     body = r.json()
     assert body["total"] == 14
     assert body["passed_count"] == 14
+    assert body["run_id"] > 0
+
+
+def test_eval_report_persisted_and_replayable():
+    run = client.post("/api/eval/run").json()
+
+    runs = client.get("/api/eval/runs").json()
+    assert any(r["run_id"] == run["run_id"] for r in runs)
+    assert runs[0]["passed_count"] == runs[0]["total"] == 14
+
+    replay = client.get(f"/api/eval/runs/{run['run_id']}")
+    assert replay.status_code == 200
+    body = replay.json()
+    assert body["run_id"] == run["run_id"]
+    assert len(body["results"]) == 14
+    q001 = next(r for r in body["results"] if r["query_id"] == "Q001")
+    assert "D003" in [c["id"] for c in q001["got"]["citations"]]
+
+    assert client.get("/api/eval/runs/999999").status_code == 404
