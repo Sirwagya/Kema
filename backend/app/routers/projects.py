@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from app.db.session import activate_rls, get_db, resolve_viewer_role
+from app.db.session import get_db, resolve_viewer_role
 from app.schemas import ProjectOut, ViewerRole
 
 router = APIRouter(prefix="/api", tags=["projects"])
@@ -13,8 +13,7 @@ def list_projects(
     viewer_role: ViewerRole = Depends(resolve_viewer_role),
     db: Session = Depends(get_db),
 ) -> list[ProjectOut]:
-    # Enforced by both Postgres RLS and explicit SQL predicate (no existence hints).
-    activate_rls(db, viewer_role)
+    # Role visibility via explicit SQL predicate (no existence hints).
     rows = db.execute(
         text("""
             SELECT p.project_id, p.project,

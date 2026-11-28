@@ -1,4 +1,4 @@
-"""Role-isolated chat thread history endpoints (enforced by PostgreSQL RLS)."""
+"""Role-isolated chat thread history endpoints (explicit viewer_role predicates)."""
 
 import json
 from uuid import uuid4
@@ -7,7 +7,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from app.db.session import activate_rls, get_db, resolve_viewer_role
+from app.db.session import get_db, resolve_viewer_role
 from app.schemas import (
     ChatMessageOut,
     ChatThreadCreateIn,
@@ -36,16 +36,17 @@ def list_threads(
     viewer_role: ViewerRole = Depends(resolve_viewer_role),
     db: Session = Depends(get_db),
 ) -> list[ChatThreadSummaryOut]:
-    activate_rls(db, viewer_role)
     rows = db.execute(
         text("""
             SELECT t.thread_id, t.viewer_role, t.title, t.created_at, t.updated_at,
                    count(m.msg_id)::int AS message_count
             FROM chat_threads t
             LEFT JOIN chat_messages m ON m.thread_id = t.thread_id
+            WHERE t.viewer_role = :role
             GROUP BY t.thread_id, t.viewer_role, t.title, t.created_at, t.updated_at
             ORDER BY t.updated_at DESC, t.thread_id DESC
-        """)
+        """),
+        {"role": viewer_role},
     ).mappings()
     return [ChatThreadSummaryOut(**dict(r)) for r in rows]
 
@@ -56,7 +57,6 @@ def create_thread(
     viewer_role: ViewerRole = Depends(resolve_viewer_role),
     db: Session = Depends(get_db),
 ) -> ChatThreadSummaryOut:
-    activate_rls(db, viewer_role)
     title = ((body.title if body else None) or "New chat").strip()[:80] or "New chat"
     tid = f"t_{uuid4().hex[:12]}"
     row = db.execute(
@@ -77,14 +77,13 @@ def get_thread(
     viewer_role: ViewerRole = Depends(resolve_viewer_role),
     db: Session = Depends(get_db),
 ) -> ChatThreadDetailOut:
-    activate_rls(db, viewer_role)
     thread = db.execute(
         text("""
             SELECT thread_id, viewer_role, title, created_at, updated_at
             FROM chat_threads
-            WHERE thread_id = :tid
+            WHERE thread_id = :tid AND viewer_role = :role
         """),
-        {"tid": thread_id},
+        {"tid": thread_id, "role": viewer_role},
     ).mappings().first()
     if thread is None:
         raise HTTPException(status_code=404, detail="Thread not found")
@@ -131,10 +130,9 @@ def delete_thread(
     viewer_role: ViewerRole = Depends(resolve_viewer_role),
     db: Session = Depends(get_db),
 ) -> dict[str, str]:
-    activate_rls(db, viewer_role)
     res = db.execute(
-        text("DELETE FROM chat_threads WHERE thread_id = :tid"),
-        {"tid": thread_id},
+        text("DELETE FROM chat_threads WHERE thread_id = :tid AND viewer_role = :role"),
+        {"tid": thread_id, "role": viewer_role},
     )
     if res.rowcount == 0:
         raise HTTPException(status_code=404, detail="Thread not found")

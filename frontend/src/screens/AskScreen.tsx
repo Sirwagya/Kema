@@ -1,13 +1,12 @@
-import { useCallback, useEffect, useRef, useState, type KeyboardEvent } from 'react'
-import { Link } from 'react-router-dom'
+import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { api } from '../api/client'
 import { useChat } from '../context/ChatContext'
 import { useRole } from '../context/RoleContext'
 import { AnswerCard } from '../components/AnswerCard'
 import { PracticeQueryChips } from '../components/PracticeQueryChips'
-import type { AccessRequestEmployee, Answer, ChatMessage, PracticeQuery, ViewerRole } from '../types'
+import type { Answer, ChatMessage, PracticeQuery, ViewerRole } from '../types'
 
-function messageToAnswer(m: ChatMessage, viewerRole: ViewerRole): Answer {
+function messageToAnswer(m: ChatMessage): Answer {
   return {
     refused: m.refused,
     answer: m.content,
@@ -17,7 +16,6 @@ function messageToAnswer(m: ChatMessage, viewerRole: ViewerRole): Answer {
     context_injection_flag: m.context_injection_flag,
     latency_ms: m.latency_ms ?? 0,
     thread_id: m.thread_id,
-    can_request_access: m.refused && viewerRole !== 'Manager',
   }
 }
 
@@ -27,7 +25,6 @@ export function AskScreen() {
 
   const [question, setQuestion] = useState('')
   const [queries, setQueries] = useState<PracticeQuery[]>([])
-  const [myRequests, setMyRequests] = useState<AccessRequestEmployee[]>([])
   const [loading, setLoading] = useState(false)
   const [pendingQuestion, setPendingQuestion] = useState<string | null>(null)
   const [slowSearch, setSlowSearch] = useState(false)
@@ -36,18 +33,9 @@ export function AskScreen() {
 
   const streamEndRef = useRef<HTMLDivElement | null>(null)
 
-  const loadMyRequests = useCallback(() => {
-    if (viewerRole === 'Manager') {
-      setMyRequests([])
-      return
-    }
-    api.myAccessRequests(viewerRole).then(setMyRequests).catch(() => setMyRequests([]))
-  }, [viewerRole])
-
   useEffect(() => {
     api.practiceQueries(viewerRole).then(setQueries).catch(() => setQueries([]))
-    loadMyRequests()
-  }, [viewerRole, loadMyRequests])
+  }, [viewerRole])
 
   useEffect(() => {
     streamEndRef.current?.scrollIntoView({ behavior: 'smooth' })
@@ -77,9 +65,6 @@ export function AskScreen() {
         ...(isoAsOf ? { as_of: isoAsOf } : {}),
       })
       appendExchange(trimmed, isoAsOf, res)
-      if (res.access_request_id) {
-        loadMyRequests()
-      }
     } catch (e) {
       setQuestion(trimmed)
       setError(String(e))
@@ -103,8 +88,6 @@ export function AskScreen() {
   }
 
   const isEmpty = messages.length === 0 && !pendingQuestion && !loadingThread
-  const approvedGrants = myRequests.filter((r) => r.status === 'Approved' && r.granted_doc_id)
-  const pendingRequests = myRequests.filter((r) => r.status === 'Pending')
 
   return (
     <div className="chat-layout">
@@ -129,7 +112,7 @@ export function AskScreen() {
           </div>
         ) : (
           <div className="chat-messages">
-            {messages.map((m, idx) => {
+            {messages.map((m) => {
               if (m.sender === 'user') {
                 return (
                   <div key={m.msg_id} className="user-turn">
@@ -142,15 +125,11 @@ export function AskScreen() {
                   </div>
                 )
               }
-              const prevUser =
-                idx > 0 && messages[idx - 1].sender === 'user' ? messages[idx - 1].content : undefined
               return (
                 <div key={m.msg_id} className="assistant-turn">
                   <AnswerCard
-                    answer={messageToAnswer(m, viewerRole)}
+                    answer={messageToAnswer(m)}
                     askedRole={viewerRole}
-                    askedQuestion={prevUser}
-                    onAccessRequested={loadMyRequests}
                   />
                 </div>
               )
@@ -174,30 +153,6 @@ export function AskScreen() {
       </div>
 
       <div className="chat-composer-wrap">
-        {(approvedGrants.length > 0 || pendingRequests.length > 0) && (
-          <div className="access-status-bar">
-            {approvedGrants.length > 0 && (
-              <div className="chips" style={{ alignItems: 'center' }}>
-                <span className="muted">Unlocked access:</span>
-                {approvedGrants.map((g) => (
-                  <Link
-                    key={g.request_id}
-                    to={`/documents/${g.granted_doc_id}`}
-                    className="pill pill-Approved"
-                    style={{ textDecoration: 'none' }}
-                  >
-                    {g.granted_doc_id} · {g.granted_doc_title}
-                  </Link>
-                ))}
-              </div>
-            )}
-            {pendingRequests.length > 0 && (
-              <span className="muted">
-                {pendingRequests.length} permission request{pendingRequests.length > 1 ? 's' : ''} pending Manager approval
-              </span>
-            )}
-          </div>
-        )}
         {error && <p className="error" style={{ margin: '0 0 0.5rem' }}>{error}</p>}
         <div className="chat-composer">
           <textarea

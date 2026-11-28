@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from app.db.session import activate_rls, get_db
+from app.db.session import get_db
 from app.schemas import ConversationTurn, QueryRequest, QueryResponse
 from app.services.llm import LlmError, get_llm
 from app.services.pipeline import run_pipeline
@@ -23,10 +23,9 @@ def _derive_title(question: str) -> str:
 @router.post("/query", response_model=QueryResponse)
 def query(req: QueryRequest, db: Session = Depends(get_db)) -> QueryResponse:
     if req.thread_id and req.thread_id != "new":
-        activate_rls(db, req.viewer_role)
         exists = db.execute(
-            text("SELECT thread_id FROM chat_threads WHERE thread_id = :tid"),
-            {"tid": req.thread_id},
+            text("SELECT thread_id FROM chat_threads WHERE thread_id = :tid AND viewer_role = :role"),
+            {"tid": req.thread_id, "role": req.viewer_role},
         ).first()
         if exists is None:
             raise HTTPException(status_code=404, detail="Thread not found")
@@ -75,8 +74,6 @@ def query(req: QueryRequest, db: Session = Depends(get_db)) -> QueryResponse:
     resp = run_pipeline(db, req, llm)
 
     if req.thread_id:
-        # run_pipeline commits its transaction, ending SET LOCAL ROLE kema_app; re-activate RLS.
-        activate_rls(db, req.viewer_role)
         derived_title = _derive_title(req.question)
         if req.thread_id == "new":
             actual_tid = f"t_{uuid4().hex[:12]}"

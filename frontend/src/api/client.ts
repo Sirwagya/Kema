@@ -1,16 +1,14 @@
 // Thin client over the backend API. All visibility filtering and RBAC are
-// enforced server-side via X-Viewer-Role and Postgres RLS.
+// enforced server-side via X-Viewer-Role and explicit SQL predicates.
+
+const API_BASE = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/$/, '')
 
 import type {
-  AccessRequestAdmin,
-  AccessRequestEmployee,
-  AdminDocAccess,
   Answer,
   ChatThreadDetail,
   ChatThreadSummary,
   ConversationTurn,
   Doc,
-  DocCreateInput,
   DocDetail,
   EvalReport,
   EvalRunSummary,
@@ -21,7 +19,6 @@ import type {
   PracticeQuery,
   ProjectSummary,
   ViewerRole,
-  Visibility,
 } from '../types'
 
 async function get<T>(
@@ -36,7 +33,7 @@ async function get<T>(
   const query = qs.toString()
   const headers: Record<string, string> = {}
   if (viewerRole) headers['X-Viewer-Role'] = viewerRole
-  const res = await fetch(query ? `${path}?${query}` : path, { headers })
+  const res = await fetch(query ? `${API_BASE}${path}?${query}` : `${API_BASE}${path}`, { headers })
   if (!res.ok) throw new Error(`${res.status} ${path}`)
   return res.json() as Promise<T>
 }
@@ -55,22 +52,6 @@ export const api = {
 
   document: (docId: string, viewerRole: ViewerRole) =>
     get<DocDetail>(`/api/documents/${docId}`, { viewer_role: viewerRole }, viewerRole),
-
-  createDocument: async (body: DocCreateInput, viewerRole: ViewerRole): Promise<Doc> => {
-    const res = await fetch('/api/documents', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'X-Viewer-Role': viewerRole,
-      },
-      body: JSON.stringify(body),
-    })
-    if (!res.ok) {
-      const detail = await res.text()
-      throw new Error(`create document failed (${res.status}): ${detail}`)
-    }
-    return res.json() as Promise<Doc>
-  },
 
   meetings: (viewerRole: ViewerRole, projectId?: string) =>
     get<Meeting[]>('/api/meetings', { viewer_role: viewerRole, project_id: projectId }, viewerRole),
@@ -91,7 +72,7 @@ export const api = {
     thread_id?: string
     history?: ConversationTurn[]
   }): Promise<Answer> => {
-    const res = await fetch('/api/query', {
+    const res = await fetch(`${API_BASE}/api/query`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -110,7 +91,7 @@ export const api = {
     get<ChatThreadSummary[]>('/api/threads', {}, viewerRole),
 
   createThread: async (viewerRole: ViewerRole, title?: string): Promise<ChatThreadSummary> => {
-    const res = await fetch('/api/threads', {
+    const res = await fetch(`${API_BASE}/api/threads`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -126,7 +107,7 @@ export const api = {
     get<ChatThreadDetail>(`/api/threads/${threadId}`, {}, viewerRole),
 
   deleteThread: async (threadId: string, viewerRole: ViewerRole): Promise<{ deleted: string }> => {
-    const res = await fetch(`/api/threads/${threadId}`, {
+    const res = await fetch(`${API_BASE}/api/threads/${threadId}`, {
       method: 'DELETE',
       headers: { 'X-Viewer-Role': viewerRole },
     })
@@ -135,7 +116,7 @@ export const api = {
   },
 
   runEval: async (viewerRole: ViewerRole): Promise<EvalReport> => {
-    const res = await fetch('/api/eval/run', {
+    const res = await fetch(`${API_BASE}/api/eval/run`, {
       method: 'POST',
       headers: { 'X-Viewer-Role': viewerRole },
     })
@@ -155,82 +136,23 @@ export const api = {
   ingest: async (
     file: File,
     viewerRole: ViewerRole,
-  ): Promise<{ status: string; row_counts: Record<string, number> }> => {
+  ): Promise<{ job_id: string; status: string }> => {
     const form = new FormData()
     form.append('file', file)
-    const res = await fetch('/api/ingest/dataset', {
+    const res = await fetch(`${API_BASE}/api/ingest/dataset`, {
       method: 'POST',
       headers: { 'X-Viewer-Role': viewerRole },
       body: form,
     })
     if (!res.ok) throw new Error(`ingest failed: ${res.status}`)
-    return res.json() as Promise<{ status: string; row_counts: Record<string, number> }>
+    return res.json() as Promise<{ job_id: string; status: string }>
   },
 
-  createAccessRequest: async (
-    body: { question: string; reason?: string; thread_id?: string | null },
-    viewerRole: ViewerRole,
-  ): Promise<AccessRequestEmployee> => {
-    const res = await fetch('/api/access-requests', {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'X-Viewer-Role': viewerRole,
-      },
-      body: JSON.stringify(body),
-    })
-    if (!res.ok) throw new Error(`access request failed (${res.status})`)
-    return res.json() as Promise<AccessRequestEmployee>
-  },
+  ingestJob: (jobId: string, viewerRole: ViewerRole) =>
+    get<{ job_id: string; status: string; row_counts?: Record<string, number> | null; error?: string | null }>(
+      `/api/ingest/jobs/${jobId}`,
+      {},
+      viewerRole,
+    ),
 
-  myAccessRequests: (viewerRole: ViewerRole) =>
-    get<AccessRequestEmployee[]>('/api/access-requests', {}, viewerRole),
-
-  adminAccessRequests: (viewerRole: ViewerRole) =>
-    get<AccessRequestAdmin[]>('/api/admin/access-requests', {}, viewerRole),
-
-  decideAccessRequest: async (
-    requestId: string,
-    body: { action: 'approve' | 'deny' | 'revoke'; doc_id?: string | null; decision_note?: string },
-    viewerRole: ViewerRole,
-  ): Promise<AccessRequestAdmin> => {
-    const res = await fetch(`/api/admin/access-requests/${requestId}/decide`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'X-Viewer-Role': viewerRole,
-      },
-      body: JSON.stringify(body),
-    })
-    if (!res.ok) {
-      const detail = await res.text()
-      throw new Error(`decision failed (${res.status}): ${detail}`)
-    }
-    return res.json() as Promise<AccessRequestAdmin>
-  },
-
-  adminDocsAccess: (
-    viewerRole: ViewerRole,
-    filters: { project_id?: string; visibility?: string; q?: string } = {},
-  ) => get<AdminDocAccess[]>('/api/admin/documents-access', filters, viewerRole),
-
-  updateDocAccess: async (
-    docId: string,
-    body: { visibility?: Visibility; grant_roles?: ViewerRole[] },
-    viewerRole: ViewerRole,
-  ): Promise<AdminDocAccess> => {
-    const res = await fetch(`/api/admin/documents/${docId}/access`, {
-      method: 'PATCH',
-      headers: {
-        'Content-Type': 'application/json',
-        'X-Viewer-Role': viewerRole,
-      },
-      body: JSON.stringify(body),
-    })
-    if (!res.ok) {
-      const detail = await res.text()
-      throw new Error(`update access failed (${res.status}): ${detail}`)
-    }
-    return res.json() as Promise<AdminDocAccess>
-  },
 }

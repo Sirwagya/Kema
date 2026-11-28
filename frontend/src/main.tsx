@@ -54,22 +54,8 @@ createRoot(document.getElementById('root')!).render(
                       </RequireRole>
                     }
                   />
-                  <Route
-                    path="/graph"
-                    element={
-                      <RequireRole allow={['Manager']}>
-                        <GraphScreen />
-                      </RequireRole>
-                    }
-                  />
-                  <Route
-                    path="/eval"
-                    element={
-                      <RequireRole allow={['Manager']}>
-                        <EvalScreen />
-                      </RequireRole>
-                    }
-                  />
+                  <Route path="/graph" element={<GraphScreen />} />
+                  <Route path="/eval" element={<EvalScreen />} />
                   <Route
                     path="/admin"
                     element={

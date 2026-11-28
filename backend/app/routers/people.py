@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from app.db.session import activate_rls, get_db, resolve_optional_viewer_role
+from app.db.session import get_db, resolve_optional_viewer_role
 from app.models import Person
 from app.schemas import PersonOut, ViewerRole
 
@@ -16,7 +16,8 @@ def list_people(
     viewer_role: ViewerRole = Depends(resolve_optional_viewer_role),
     db: Session = Depends(get_db),
 ) -> list[PersonOut]:
-    activate_rls(db, viewer_role)
+    if viewer_role == "External":
+        return []
     stmt = select(Person).order_by(Person.person_id)
     if role:
         stmt = stmt.where(Person.role == role)

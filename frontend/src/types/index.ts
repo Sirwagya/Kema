@@ -59,18 +59,6 @@ export interface DocDetail extends Doc {
   meeting: Meeting | null
 }
 
-export interface DocCreateInput {
-  project_id: string
-  title: string
-  status: DocStatus
-  visibility: Visibility
-  body: string
-  author_id?: string | null
-  supersedes_doc?: string | null
-  timestamp?: string | null
-  doc_id?: string | null
-}
-
 export interface Citation {
   id: string
   kind: 'document' | 'meeting'
@@ -98,54 +86,6 @@ export interface Answer {
   context_injection_flag?: boolean
   latency_ms: number
   thread_id?: string | null
-  can_request_access?: boolean
-  access_request_id?: string | null
-}
-
-export type AccessRequestStatus = 'Pending' | 'Approved' | 'Denied' | 'Revoked'
-
-export interface AccessRequestEmployee {
-  request_id: string
-  requester_role: ViewerRole
-  question: string
-  reason?: string | null
-  status: AccessRequestStatus
-  approver_label: string
-  granted_doc_id?: string | null
-  granted_doc_title?: string | null
-  decision_note?: string | null
-  created_at: string
-  decided_at?: string | null
-}
-
-export interface AccessRequestAdmin {
-  request_id: string
-  requester_role: ViewerRole
-  question: string
-  reason?: string | null
-  thread_id?: string | null
-  target_doc_id?: string | null
-  target_doc_title?: string | null
-  target_project_id?: string | null
-  target_project_name?: string | null
-  approver_person_id?: string | null
-  approver_name?: string | null
-  status: AccessRequestStatus
-  decision_note?: string | null
-  created_at: string
-  decided_at?: string | null
-}
-
-export interface AdminDocAccess {
-  doc_id: string
-  project_id?: string | null
-  project_name?: string | null
-  title?: string | null
-  status?: string | null
-  visibility: Visibility
-  author_id?: string | null
-  author_name?: string | null
-  granted_roles: ViewerRole[]
 }
 
 export interface ChatThreadSummary {

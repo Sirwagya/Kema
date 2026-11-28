@@ -35,6 +35,39 @@ npm run dev                                 # http://localhost:5173
 
 `docker compose up --build` also starts the backend and frontend if you prefer containers.
 
+## Deploying
+
+Production runs on minimal infrastructure (no Redis, no Kafka):
+
+- **Backend + Postgres: one Oracle Cloud Always Free VM.** Postgres runs in
+  the compose `db` service (pgvector image); the backend container applies
+  `app/db/schema.sql` on start and serves on port 8000. Open the port in the
+  VM's security list / firewall.
+- **Frontend: Cloudflare Pages** as a static build.
+
+```bash
+# On the VM (backend + db):
+docker compose up -d db backend
+# ingest once (or use the Admin screen):
+docker compose exec backend python scripts/ingest_dataset.py /path/to/PS01.xlsx
+
+# Cloudflare Pages (frontend):
+#   Build command: npm run build     Build output: dist     Root: frontend
+#   Environment variable:
+VITE_API_BASE_URL=http://<vm-public-ip>:8000
+```
+
+The frontend talks to the API at `VITE_API_BASE_URL`; leave it unset for local
+dev (same-origin `/api` via the Vite dev server or the compose nginx proxy).
+On the backend, set `ALLOWED_ORIGINS` to the Pages URL so CORS allows it, e.g.
+`ALLOWED_ORIGINS=https://kema.pages.dev`.
+
+Caching and queuing stay lightweight by design: an in-process TTL cache
+(health counts, practice queries) cleared on ingest, long-lived cache headers
+for the hashed frontend assets, and ingest runs as a polled in-process
+background job (`POST /api/ingest/dataset` returns a job id; poll
+`GET /api/ingest/jobs/{job_id}`).
+
 ## Exit test for the scaffold (build order step 1)
 
 After ingest, `GET /api/health` must report row counts 30 people / 20 projects / 100 documents / 500 messages / 50 tasks / 20 meetings / 14 practice queries / 3 access rules.

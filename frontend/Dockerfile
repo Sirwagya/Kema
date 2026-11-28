@@ -1,12 +1,11 @@
 FROM node:22-slim AS build
 WORKDIR /srv
-COPY package.json package-lock.json* ./
-RUN npm ci || npm install
+COPY package.json package-lock.json ./
+RUN npm ci
 COPY . .
 RUN npm run build
 
-FROM node:22-slim
-RUN npm install -g serve
-COPY --from=build /srv/dist ./dist
+FROM nginx:1.27-alpine
+COPY --from=build /srv/dist /usr/share/nginx/html
+COPY nginx.conf /etc/nginx/conf.d/default.conf
 EXPOSE 5173
-CMD ["serve", "-s", "dist", "-l", "5173"]
