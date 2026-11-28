@@ -1,6 +1,8 @@
 // Thin client over the backend API. All visibility filtering and RBAC are
 // enforced server-side via X-Viewer-Role and Postgres RLS.
 
+const API_BASE = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/$/, '')
+
 import type {
   AccessRequestAdmin,
   AccessRequestEmployee,
@@ -36,7 +38,7 @@ async function get<T>(
   const query = qs.toString()
   const headers: Record<string, string> = {}
   if (viewerRole) headers['X-Viewer-Role'] = viewerRole
-  const res = await fetch(query ? `${path}?${query}` : path, { headers })
+  const res = await fetch(query ? `${API_BASE}${path}?${query}` : `${API_BASE}${path}`, { headers })
   if (!res.ok) throw new Error(`${res.status} ${path}`)
   return res.json() as Promise<T>
 }
@@ -57,7 +59,7 @@ export const api = {
     get<DocDetail>(`/api/documents/${docId}`, { viewer_role: viewerRole }, viewerRole),
 
   createDocument: async (body: DocCreateInput, viewerRole: ViewerRole): Promise<Doc> => {
-    const res = await fetch('/api/documents', {
+    const res = await fetch(`${API_BASE}/api/documents`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -91,7 +93,7 @@ export const api = {
     thread_id?: string
     history?: ConversationTurn[]
   }): Promise<Answer> => {
-    const res = await fetch('/api/query', {
+    const res = await fetch(`${API_BASE}/api/query`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -110,7 +112,7 @@ export const api = {
     get<ChatThreadSummary[]>('/api/threads', {}, viewerRole),
 
   createThread: async (viewerRole: ViewerRole, title?: string): Promise<ChatThreadSummary> => {
-    const res = await fetch('/api/threads', {
+    const res = await fetch(`${API_BASE}/api/threads`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -126,7 +128,7 @@ export const api = {
     get<ChatThreadDetail>(`/api/threads/${threadId}`, {}, viewerRole),
 
   deleteThread: async (threadId: string, viewerRole: ViewerRole): Promise<{ deleted: string }> => {
-    const res = await fetch(`/api/threads/${threadId}`, {
+    const res = await fetch(`${API_BASE}/api/threads/${threadId}`, {
       method: 'DELETE',
       headers: { 'X-Viewer-Role': viewerRole },
     })
@@ -135,7 +137,7 @@ export const api = {
   },
 
   runEval: async (viewerRole: ViewerRole): Promise<EvalReport> => {
-    const res = await fetch('/api/eval/run', {
+    const res = await fetch(`${API_BASE}/api/eval/run`, {
       method: 'POST',
       headers: { 'X-Viewer-Role': viewerRole },
     })
@@ -158,7 +160,7 @@ export const api = {
   ): Promise<{ status: string; row_counts: Record<string, number> }> => {
     const form = new FormData()
     form.append('file', file)
-    const res = await fetch('/api/ingest/dataset', {
+    const res = await fetch(`${API_BASE}/api/ingest/dataset`, {
       method: 'POST',
       headers: { 'X-Viewer-Role': viewerRole },
       body: form,
@@ -171,7 +173,7 @@ export const api = {
     body: { question: string; reason?: string; thread_id?: string | null },
     viewerRole: ViewerRole,
   ): Promise<AccessRequestEmployee> => {
-    const res = await fetch('/api/access-requests', {
+    const res = await fetch(`${API_BASE}/api/access-requests`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -194,7 +196,7 @@ export const api = {
     body: { action: 'approve' | 'deny' | 'revoke'; doc_id?: string | null; decision_note?: string },
     viewerRole: ViewerRole,
   ): Promise<AccessRequestAdmin> => {
-    const res = await fetch(`/api/admin/access-requests/${requestId}/decide`, {
+    const res = await fetch(`${API_BASE}/api/admin/access-requests/${requestId}/decide`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
@@ -219,7 +221,7 @@ export const api = {
     body: { visibility?: Visibility; grant_roles?: ViewerRole[] },
     viewerRole: ViewerRole,
   ): Promise<AdminDocAccess> => {
-    const res = await fetch(`/api/admin/documents/${docId}/access`, {
+    const res = await fetch(`${API_BASE}/api/admin/documents/${docId}/access`, {
       method: 'PATCH',
       headers: {
         'Content-Type': 'application/json',

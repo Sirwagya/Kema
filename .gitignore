@@ -20,3 +20,7 @@ frontend/dist/
 
 # Extracted PDF text (working copies)
 *.txt
+!requirements.txt
+
+# TS build artifacts
+*.tsbuildinfo
