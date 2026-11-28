@@ -110,6 +110,18 @@ class DocumentDetailOut(DocumentOut):
     meeting: MeetingOut | None = None
 
 
+class GuardrailLogEntryOut(BaseModel):
+    query_id: int
+    question: str
+    viewer_role: str
+    as_of: datetime
+    refused: bool
+    flagged_input: bool
+    answer: str | None
+    latency_ms: int | None
+    created_at: datetime | None
+
+
 class HealthOut(BaseModel):
     status: str
     row_counts: dict[str, int]
