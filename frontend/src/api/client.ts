@@ -80,6 +80,23 @@ export const api = {
   logout: async (): Promise<void> => {
     await fetch(`${API_BASE}/api/auth/logout`, { method: 'POST', headers: authHeaders() }).catch(() => {})
   },
+  updateDocument: async (
+    docId: string,
+    patch: { title?: string; body?: string; status?: string; visibility?: string },
+  ): Promise<DocDetail> => {
+    const res = await fetch(`${API_BASE}/api/documents/${encodeURIComponent(docId)}`, {
+      method: 'PATCH',
+      headers: authHeaders({ 'Content-Type': 'application/json', 'X-Viewer-Role': 'Manager' }),
+      body: JSON.stringify(patch),
+    })
+    handleUnauthorized(res)
+    if (!res.ok) {
+      const detail = await res.json().then((j) => j?.detail).catch(() => null)
+      throw new Error(typeof detail === 'string' ? detail : `Could not save (${res.status})`)
+    }
+    return res.json() as Promise<DocDetail>
+  },
+
   health: () =>
     get<{ status: string; row_counts: Record<string, number>; embedding_coverage: number }>('/api/health', {}),
 

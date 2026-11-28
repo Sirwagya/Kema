@@ -110,3 +110,39 @@ def test_catalog_access_queries_per_role():
     assert r_mgr_res.status_code == 200
     assert r_mgr_res.json()["refused"] is False
     assert {c["id"] for c in r_mgr_res.json()["citations"]} == {"D023", "D048", "D073", "D098"}
+
+
+def test_document_edit_is_manager_only_and_rechunks():
+    with SessionLocal() as db:
+        row = db.execute(text("SELECT doc_id, title, body, status, visibility FROM documents ORDER BY doc_id LIMIT 1")).mappings().first()
+    if row is None:
+        pytest.skip("no documents seeded")
+    doc_id = row["doc_id"]
+    url = f"/api/documents/{doc_id}"
+    for role in ("External", "Staff"):
+        r = client.patch(url, json={"title": "x"}, headers={"X-Viewer-Role": role})
+        assert r.status_code == 403
+    assert client.patch(url, json={}, headers={"X-Viewer-Role": "Manager"}).status_code == 422
+    assert client.patch("/api/documents/NOPE", json={"title": "x"}, headers={"X-Viewer-Role": "Manager"}).status_code == 404
+    try:
+        r = client.patch(
+            url,
+            json={"title": "Edited title", "body": "zzqx unique edited body", "visibility": "Restricted"},
+            headers={"X-Viewer-Role": "Manager"},
+        )
+        assert r.status_code == 200
+        assert r.json()["title"] == "Edited title"
+        with SessionLocal() as db:
+            chunks = db.execute(
+                text("SELECT body, visibility FROM chunks WHERE source_table='documents' AND source_id=:d"), {"d": doc_id}
+            ).all()
+        assert [c.body for c in chunks] == ["zzqx unique edited body"]
+        assert {c.visibility for c in chunks} == {"Restricted"}
+        # Staff can no longer read it.
+        assert client.get(url, headers={"X-Viewer-Role": "Staff"}).status_code == 404
+    finally:
+        client.patch(
+            url,
+            json={"title": row["title"], "body": row["body"] or " ", "status": row["status"], "visibility": row["visibility"]},
+            headers={"X-Viewer-Role": "Manager"},
+        )

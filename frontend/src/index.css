@@ -1277,3 +1277,18 @@ pre.doc-body {
   opacity: 0 !important;
   animation-play-state: paused !important;
 }
+
+/* Manager document editing */
+.doc-title-row { display: flex; align-items: flex-start; gap: 0.75rem; }
+.doc-title-row h1 { flex: 1; min-width: 0; }
+.doc-edit-btn { margin-top: 0.35rem; }
+.doc-saved { margin-top: 0.6rem; }
+.doc-edit { display: flex; flex-direction: column; gap: 0.85rem; background: #1a1e26; border-radius: 14px; padding: 1.1rem; }
+.doc-edit label { display: flex; flex-direction: column; gap: 0.3rem; flex: 1; }
+.doc-edit label > span { font-size: 0.75rem; color: #9aa0a8; letter-spacing: 0.02em; }
+.doc-edit input, .doc-edit select, .doc-edit textarea { background: #262b35; border-color: transparent; }
+.doc-edit-row { display: flex; gap: 0.75rem; }
+.doc-edit-body { min-height: 280px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 0.85rem; line-height: 1.5; }
+.doc-edit-actions { display: flex; gap: 0.5rem; }
+.row-edit { text-align: right; opacity: 0; transition: opacity 0.15s ease; }
+tr:hover .row-edit, .row-edit:focus-within { opacity: 1; }

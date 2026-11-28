@@ -4,12 +4,14 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from app.db.session import get_db, resolve_viewer_role
-from app.models import Document
+from app.core.cache import cache
+from app.db.session import get_db, require_manager, resolve_viewer_role
+from app.models import Chunk, Document
 from app.schemas import (
     DocStatus,
     DocumentDetailOut,
     DocumentOut,
+    DocumentUpdate,
     MeetingOut,
     PersonOut,
     TaskOut,
@@ -153,3 +155,47 @@ def get_document(
         related_tasks=[TaskOut(**dict(t)) for t in related_tasks],
         meeting=MeetingOut(**dict(meeting_row._mapping)) if meeting_row else None,
     )
+
+
+@router.patch("/documents/{doc_id}", response_model=DocumentDetailOut)
+def update_document(
+    doc_id: str,
+    patch: DocumentUpdate,
+    manager: ViewerRole = Depends(require_manager),
+    db: Session = Depends(get_db),
+) -> DocumentDetailOut:
+    """Manager-only edit of title, body, status and visibility (access).
+
+    Retrieval reads derived chunks, so the document's chunks are re-chunked and
+    re-embedded in the same transaction. Otherwise answers would keep citing the
+    old text, or keep the old visibility on a re-classified document.
+    """
+    from app.services.chunking import _embed_with_fallback, chunk_body
+
+    changes = patch.model_dump(exclude_unset=True, exclude_none=True)
+    doc = db.get(Document, doc_id)
+    if doc is None:
+        raise HTTPException(status_code=404, detail="not found")
+    if not changes:
+        raise HTTPException(status_code=422, detail="no changes supplied")
+    for field, value in changes.items():
+        setattr(doc, field, value.strip() if field == "title" else value)
+
+    db.query(Chunk).filter(Chunk.source_table == "documents", Chunk.source_id == doc_id).delete()
+    parts = chunk_body(doc.body or "")
+    if parts:
+        for part, vec in zip(parts, _embed_with_fallback(parts)):
+            db.add(
+                Chunk(
+                    source_table="documents",
+                    source_id=doc.doc_id,
+                    project_id=doc.project_id,
+                    visibility=doc.visibility,
+                    ts=doc.timestamp,
+                    body=part,
+                    embedding=vec,
+                )
+            )
+    db.commit()
+    cache.clear()
+    return get_document(doc_id, manager, db)

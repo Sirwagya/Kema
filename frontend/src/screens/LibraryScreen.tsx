@@ -80,12 +80,13 @@ export function LibraryScreen() {
             <th>Status</th>
             {viewerRole === 'Manager' && <th>Visibility</th>}
             <th>Updated</th>
+            {viewerRole === 'Manager' && <th />}
           </tr>
         </thead>
         <tbody>
           {docs.length === 0 ? (
             <tr>
-              <td colSpan={viewerRole === 'Manager' ? 5 : 4} className="muted">
+              <td colSpan={viewerRole === 'Manager' ? 6 : 4} className="muted">
                 No documents match the current filters.
               </td>
             </tr>
@@ -99,6 +100,11 @@ export function LibraryScreen() {
                 <td><StatusPill status={d.status ?? undefined} /></td>
                 {viewerRole === 'Manager' && <td><VisibilityPill visibility={d.visibility ?? undefined} /></td>}
                 <td className="muted">{d.timestamp.slice(0, 10)}</td>
+                {viewerRole === 'Manager' && (
+                  <td className="row-edit">
+                    <Link to={`/documents/${d.doc_id}?edit=1`}>Edit</Link>
+                  </td>
+                )}
               </tr>
             ))
           )}
