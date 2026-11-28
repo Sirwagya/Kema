@@ -10,7 +10,7 @@ from datetime import datetime
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from app.services.policy import allowed_visibility
+from app.services.policy import allowed_visibility, has_any_corpus_access
 
 _STOPWORDS = frozenset({
     "a", "an", "and", "are", "as", "at", "be", "by", "did", "do", "does",
@@ -50,7 +50,7 @@ def hybrid_search(
     limit: int = 20,
 ) -> list[dict]:
     vis = allowed_visibility(db, viewer_role)
-    if not vis:
+    if not vis and not has_any_corpus_access(db, viewer_role):
         return []
     or_query = _build_or_tsquery(query_text)
     rows = db.execute(
@@ -60,6 +60,13 @@ def hybrid_search(
                     WHEN :or_q = '' THEN plainto_tsquery('english', :qtext)
                     ELSE to_tsquery('english', :or_q)
                 END AS q
+            ),
+            superseded AS (
+                SELECT DISTINCT supersedes_doc AS doc_id FROM documents
+                WHERE supersedes_doc IS NOT NULL
+                  AND status = 'Approved'
+                  AND role_can_read_doc(:role, doc_id, visibility)
+                  AND timestamp <= :as_of
             )
             SELECT c.chunk_id, c.source_table, c.source_id, c.project_id,
                    c.visibility, c.ts, c.body,
@@ -68,12 +75,19 @@ def hybrid_search(
                    d.supersedes_doc AS supersedes_doc,
                    (c.embedding <=> CAST(:emb AS vector)) AS vector_distance,
                    ts_rank(c.tsv, tsq.q) AS text_rank,
-                   (0.7 * (c.embedding <=> CAST(:emb AS vector)) - 0.3 * ts_rank(c.tsv, tsq.q)) AS hybrid_score
+                   (0.7 * (c.embedding <=> CAST(:emb AS vector))
+                    - 0.3 * ts_rank(c.tsv, tsq.q)
+                    - CASE
+                        WHEN c.source_table = 'documents' AND d.status = 'Approved'
+                             AND c.source_id NOT IN (SELECT doc_id FROM superseded) THEN 0.25
+                        WHEN c.source_table = 'meetings' THEN 0.10
+                        ELSE 0.0
+                      END) AS hybrid_score
             FROM chunks c
             CROSS JOIN tsq
             LEFT JOIN documents d
               ON c.source_table = 'documents' AND c.source_id = d.doc_id
-            WHERE c.visibility = ANY(:vis)
+            WHERE (c.visibility = ANY(:vis) OR (c.source_table = 'documents' AND role_can_read_doc(:role, c.source_id, c.visibility)))
               AND (CAST(:project_id AS text) IS NULL OR c.project_id = :project_id)
               AND (c.ts IS NULL OR c.ts <= :as_of)
             ORDER BY hybrid_score ASC
@@ -84,6 +98,7 @@ def hybrid_search(
             "qtext": query_text,
             "or_q": or_query,
             "vis": vis,
+            "role": viewer_role,
             "project_id": project_id,
             "as_of": as_of,
             "limit": limit,
@@ -102,17 +117,16 @@ def rerank_chunks(
     with superseded and Draft/Unapproved tagged explicitly as stale / not approved."""
     if not chunks:
         return []
-    vis = allowed_visibility(db, viewer_role)
     superseded_ids = set(
         db.execute(
             text("""
                 SELECT DISTINCT supersedes_doc FROM documents
                 WHERE supersedes_doc IS NOT NULL
                   AND status = 'Approved'
-                  AND visibility = ANY(:vis)
+                  AND role_can_read_doc(:role, doc_id, visibility)
                   AND timestamp <= :as_of
             """),
-            {"vis": vis, "as_of": as_of},
+            {"role": viewer_role, "as_of": as_of},
         ).scalars()
     )
 

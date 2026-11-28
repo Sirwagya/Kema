@@ -9,26 +9,10 @@ from datetime import datetime
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-# :viewer_role, :project_id, :as_of (inclusive)
-CURRENT_APPROVED_SQL = text("""
-WITH allowed AS (
-    SELECT unnest(allowed_visibility) AS vis
-    FROM access_rules WHERE viewer_role = :viewer_role
-),
-visible_approved AS (
-    SELECT d.* FROM documents d
-    WHERE d.project_id = :project_id
-      AND d.status = 'Approved'
-      AND d.visibility IN (SELECT vis FROM allowed)  -- ACL pre-filter
-      AND d.timestamp <= :as_of                      -- as-of clock, inclusive
+# Stored policy function defined in app/db/schema.sql (TRD section 5).
+CURRENT_APPROVED_SQL = text(
+    "SELECT * FROM current_approved_documents(:viewer_role, :project_id, :as_of)"
 )
-SELECT v.* FROM visible_approved v
-WHERE NOT EXISTS (
-    SELECT 1 FROM visible_approved s
-    WHERE s.supersedes_doc = v.doc_id                -- not superseded as of as_of
-)
-ORDER BY v.timestamp DESC
-""")
 
 
 def current_approved_documents(
@@ -49,23 +33,42 @@ def allowed_visibility(db: Session, viewer_role: str) -> list[str]:
     return list(row) if row else []
 
 
+def has_any_corpus_access(db: Session, viewer_role: str) -> bool:
+    if allowed_visibility(db, viewer_role):
+        return True
+    found = db.execute(
+        text("SELECT 1 FROM doc_access_grants WHERE viewer_role = :r LIMIT 1"),
+        {"r": viewer_role},
+    ).first()
+    return found is not None
+
+
+def can_read_doc(db: Session, viewer_role: str, doc_id: str, visibility: str | None) -> bool:
+    return bool(
+        db.execute(
+            text("SELECT role_can_read_doc(:r, :d, :v)"),
+            {"r": viewer_role, "d": doc_id, "v": visibility or ""},
+        ).scalar()
+    )
+
+
 def has_any_visible_records(
     db: Session, viewer_role: str, project_id: str, as_of: datetime
 ) -> bool:
     """True if this viewer_role can see at least one doc or meeting for the project as of the clock."""
     vis = allowed_visibility(db, viewer_role)
-    if not vis:
-        return False
     found = db.execute(
         text("""
-            SELECT 1 FROM documents
-            WHERE project_id = :pid AND visibility = ANY(:vis) AND timestamp <= :as_of
+            SELECT 1 FROM documents d
+            WHERE d.project_id = :pid
+              AND role_can_read_doc(:role, d.doc_id, d.visibility)
+              AND d.timestamp <= :as_of
             UNION ALL
             SELECT 1 FROM meetings
             WHERE project_id = :pid AND visibility = ANY(:vis) AND timestamp <= :as_of
             LIMIT 1
         """),
-        {"pid": project_id, "vis": vis, "as_of": as_of},
+        {"pid": project_id, "role": viewer_role, "vis": vis, "as_of": as_of},
     ).first()
     return found is not None
 
@@ -74,19 +77,16 @@ def later_superseding_doc(
     db: Session, viewer_role: str, doc_id: str, as_of: datetime
 ) -> dict | None:
     """Return the earliest visible Approved successor created after as_of, if any."""
-    vis = allowed_visibility(db, viewer_role)
-    if not vis:
-        return None
     row = db.execute(
         text("""
             SELECT d.* FROM documents d
             WHERE d.supersedes_doc = :doc_id
               AND d.status = 'Approved'
-              AND d.visibility = ANY(:vis)
+              AND role_can_read_doc(:role, d.doc_id, d.visibility)
               AND d.timestamp > :as_of
             ORDER BY d.timestamp ASC
             LIMIT 1
         """),
-        {"doc_id": doc_id, "vis": vis, "as_of": as_of},
+        {"doc_id": doc_id, "role": viewer_role, "as_of": as_of},
     ).mappings().first()
     return dict(row) if row else None

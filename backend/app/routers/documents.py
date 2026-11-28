@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from app.db.session import get_db
+from app.db.session import activate_rls, get_db, require_manager, resolve_viewer_role
 from app.models import Document, Person, Project
 from app.schemas import (
     DocStatus,
@@ -24,8 +24,13 @@ IST_TZ = timezone(timedelta(hours=5, minutes=30), name="IST")
 
 
 @router.post("/documents", response_model=DocumentOut, status_code=201)
-def create_document(payload: DocumentCreateIn, db: Session = Depends(get_db)) -> DocumentOut:
-    """Add a single document incrementally and index its chunks for retrieval."""
+def create_document(
+    payload: DocumentCreateIn,
+    _manager: ViewerRole = Depends(require_manager),
+    db: Session = Depends(get_db),
+) -> DocumentOut:
+    """Add a single document incrementally and index its chunks (Manager only)."""
+    activate_rls(db, "Manager")
     if db.get(Project, payload.project_id) is None:
         raise HTTPException(status_code=404, detail=f"project_id '{payload.project_id}' not found")
     if payload.author_id and db.get(Person, payload.author_id) is None:
@@ -76,7 +81,7 @@ def create_document(payload: DocumentCreateIn, db: Session = Depends(get_db)) ->
 
 @router.get("/documents", response_model=list[DocumentOut])
 def list_documents(
-    viewer_role: ViewerRole = Query(...),
+    viewer_role: ViewerRole = Depends(resolve_viewer_role),
     project_id: str | None = None,
     status: DocStatus | None = None,
     visibility: Visibility | None = None,
@@ -86,14 +91,13 @@ def list_documents(
     q: str | None = None,
     db: Session = Depends(get_db),
 ) -> list[DocumentOut]:
-    # The server applies the role filter on top of any UI filter: the frontend
-    # never filters visibility itself.
+    # Both Postgres RLS and explicit SQL predicate enforce role visibility.
+    activate_rls(db, viewer_role)
     search_pat = f"%{q.strip()}%" if q and q.strip() else None
     rows = db.execute(
         text("""
             SELECT d.* FROM documents d
-            JOIN access_rules a ON a.viewer_role = :role
-            WHERE d.visibility = ANY(a.allowed_visibility)
+            WHERE role_can_read_doc(:role, d.doc_id, d.visibility)
               AND (CAST(:project_id AS text) IS NULL OR d.project_id = :project_id)
               AND (CAST(:status AS text) IS NULL OR d.status = :status)
               AND (CAST(:visibility AS text) IS NULL OR d.visibility = :visibility)
@@ -122,8 +126,7 @@ def _visible_doc(db: Session, doc_id: str, viewer_role: str) -> dict | None:
     row = db.execute(
         text("""
             SELECT d.* FROM documents d
-            JOIN access_rules a ON a.viewer_role = :role
-            WHERE d.doc_id = :doc_id AND d.visibility = ANY(a.allowed_visibility)
+            WHERE d.doc_id = :doc_id AND role_can_read_doc(:role, d.doc_id, d.visibility)
         """),
         {"role": viewer_role, "doc_id": doc_id},
     ).first()
@@ -133,20 +136,20 @@ def _visible_doc(db: Session, doc_id: str, viewer_role: str) -> dict | None:
 @router.get("/documents/{doc_id}", response_model=DocumentDetailOut)
 def get_document(
     doc_id: str,
-    viewer_role: ViewerRole = Query(...),
+    viewer_role: ViewerRole = Depends(resolve_viewer_role),
     db: Session = Depends(get_db),
 ) -> DocumentDetailOut:
+    activate_rls(db, viewer_role)
     doc = _visible_doc(db, doc_id, viewer_role)
     if doc is None:
         raise HTTPException(status_code=404, detail="not found")
 
-    # Supersede chain, both directions, restricted to role-visible docs.
+    # Supersede chain, both directions, restricted to role-visible or granted docs.
     project_docs_rows = list(
         db.execute(
             text("""
                 SELECT d.* FROM documents d
-                JOIN access_rules a ON a.viewer_role = :role
-                WHERE d.project_id = :project_id AND d.visibility = ANY(a.allowed_visibility)
+                WHERE d.project_id = :project_id AND role_can_read_doc(:role, d.doc_id, d.visibility)
                 ORDER BY d.timestamp ASC
             """),
             {"role": viewer_role, "project_id": doc["project_id"]},
