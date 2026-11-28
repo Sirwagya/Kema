@@ -646,9 +646,15 @@ input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-
 }
 
 .markdown-body {
-  font-size: 0.975rem;
+  font-size: 0.95rem;
   line-height: 1.68;
-  color: #e6e8ec;
+  color: #c3c9d3;
+}
+.markdown-body > .md-p:first-of-type {
+  font-size: 1.06rem;
+  font-weight: 600;
+  color: #f4f6fa;
+  line-height: 1.5;
 }
 .markdown-body strong {
   color: #ffffff;
@@ -751,8 +757,8 @@ a.md-link[href*="meeting="] {
   padding: 0.02em 0.38em;
   border: 1px solid #2c313c;
   border-radius: 5px;
-  background: #1d222b;
-  color: #9db4d6;
+  background: #1a1e26;
+  color: #aab3c0;
   text-decoration: none;
   white-space: nowrap;
   vertical-align: baseline;
@@ -799,9 +805,9 @@ a.md-link[href*="meeting="]:hover {
 }
 
 .sources-section {
-  border-top: 1px solid #262a33;
-  margin-top: 0.95rem;
-  padding-top: 0.75rem;
+  border-top: 1px solid #22262e;
+  margin-top: 0.85rem;
+  padding-top: 0.6rem;
 }
 .sources-label {
   font-size: 0.72rem;
@@ -836,25 +842,30 @@ a.md-link[href*="meeting="]:hover {
   display: inline-flex;
   align-items: center;
   gap: 0.4rem;
-  padding: 0.3rem 0.6rem;
+  padding: 0.22rem 0.55rem;
   border-radius: 6px;
-  background: #172334;
-  border: 1px solid #2b4c78;
-  color: #dbe9fb;
+  background: transparent;
+  border: 1px solid #262b35;
+  color: #9aa4b4;
   text-decoration: none;
-  font-size: 0.85rem;
+  font-size: 0.78rem;
 }
+.citation-chip strong { color: #cdd4df; font-weight: 600; }
 .citation-chip:hover { border-color: #5b6472; }
 
 .banner-warn {
-  background: rgba(138, 106, 36, 0.14);
-  border: 1px solid rgba(138, 106, 36, 0.55);
-  color: #e8c886;
-  border-radius: 8px;
-  padding: 0.5rem 0.75rem;
-  margin-bottom: 0.75rem;
-  font-size: 0.85rem;
+  background: none;
+  border: none;
+  border-radius: 0;
+  padding: 0;
+  margin: 0 0 0.7rem;
+  font-size: 0.78rem;
+  color: #a8946a;
+  display: flex;
+  align-items: baseline;
+  gap: 0.4rem;
 }
+.banner-warn::before { content: "\26A0"; font-size: 0.9em; }
 
 .refusal {
   background: #232028;
@@ -865,12 +876,12 @@ a.md-link[href*="meeting="]:hover {
 }
 
 .superseded-note {
-  background: #22262e;
-  border-left: 3px solid #e0b45c;
-  padding: 0.45rem 0.75rem;
-  margin: 0 0 0.75rem;
-  font-size: 0.875rem;
-  color: #e5d5ad;
+  background: none;
+  border-left: 2px solid #4a5160;
+  padding: 0.1rem 0.7rem;
+  margin: 0.65rem 0;
+  font-size: 0.8rem;
+  color: #8b93a1;
 }
 
 .pill {
