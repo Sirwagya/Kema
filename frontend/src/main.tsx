@@ -1,9 +1,11 @@
-import { StrictMode, type ReactNode } from 'react'
+import { StrictMode, useEffect, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Link, Route, Routes } from 'react-router-dom'
 import { RoleProvider, useRole } from './context/RoleContext'
 import { ChatProvider } from './context/ChatContext'
+import { api } from './api/client'
 import { AppSidebar } from './components/AppSidebar'
+import { LoginScreen } from './screens/LoginScreen'
 import { AskScreen } from './screens/AskScreen'
 import { LibraryScreen } from './screens/LibraryScreen'
 import { DocDetailScreen } from './screens/DocDetailScreen'
@@ -27,48 +29,71 @@ function RequireRole({ allow, children }: { allow: ViewerRole[]; children: React
   return <>{children}</>
 }
 
+function AppShell() {
+  return (
+    <div className="app-shell">
+      <AppSidebar />
+      <div className="app-main">
+        <main>
+          <Routes>
+            <Route path="/" element={<AskScreen />} />
+            <Route
+              path="/library"
+              element={
+                <RequireRole allow={['Staff', 'Manager']}>
+                  <LibraryScreen />
+                </RequireRole>
+              }
+            />
+            <Route
+              path="/documents/:docId"
+              element={
+                <RequireRole allow={['External', 'Staff', 'Manager']}>
+                  <DocDetailScreen />
+                </RequireRole>
+              }
+            />
+            <Route path="/graph" element={<GraphScreen />} />
+            <Route path="/eval" element={<EvalScreen />} />
+            <Route
+              path="/admin"
+              element={
+                <RequireRole allow={['Manager']}>
+                  <AdminScreen />
+                </RequireRole>
+              }
+            />
+          </Routes>
+        </main>
+      </div>
+    </div>
+  )
+}
+
+// Signed out → login screen. Signed in → validate the stored token once per
+// load, then mount the app with chat state scoped to the signed-in user.
+function AuthGate() {
+  const { session, signOut } = useRole()
+
+  useEffect(() => {
+    if (!session) return
+    api.me().catch(() => signOut())
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [session?.token])
+
+  if (!session) return <LoginScreen />
+  return (
+    <ChatProvider key={session.username}>
+      <AppShell />
+    </ChatProvider>
+  )
+}
+
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <BrowserRouter>
       <RoleProvider>
-        <ChatProvider>
-          <div className="app-shell">
-            <AppSidebar />
-            <div className="app-main">
-              <main>
-                <Routes>
-                  <Route path="/" element={<AskScreen />} />
-                  <Route
-                    path="/library"
-                    element={
-                      <RequireRole allow={['Staff', 'Manager']}>
-                        <LibraryScreen />
-                      </RequireRole>
-                    }
-                  />
-                  <Route
-                    path="/documents/:docId"
-                    element={
-                      <RequireRole allow={['External', 'Staff', 'Manager']}>
-                        <DocDetailScreen />
-                      </RequireRole>
-                    }
-                  />
-                  <Route path="/graph" element={<GraphScreen />} />
-                  <Route path="/eval" element={<EvalScreen />} />
-                  <Route
-                    path="/admin"
-                    element={
-                      <RequireRole allow={['Manager']}>
-                        <AdminScreen />
-                      </RequireRole>
-                    }
-                  />
-                </Routes>
-              </main>
-            </div>
-          </div>
-        </ChatProvider>
+        <AuthGate />
       </RoleProvider>
     </BrowserRouter>
   </StrictMode>,

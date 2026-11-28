@@ -60,6 +60,10 @@ const components: Components = {
   hr: () => <hr className="md-hr" />,
   pre: ({ children }) => <pre className="md-pre">{children}</pre>,
   code: ({ children }) => <code className="md-code">{children}</code>,
+  // Greshake et al. (arXiv:2302.12173): a remote image in model output is a
+  // silent data-exfiltration channel (the browser fetches it automatically).
+  // Answers never need images, so render them as inert text.
+  img: ({ alt, src }) => <span className="md-img-blocked">[image omitted: {alt || src}]</span>,
   table: ({ children }) => (
     <div className="md-table-wrap">
       <table className="md-table">{children}</table>

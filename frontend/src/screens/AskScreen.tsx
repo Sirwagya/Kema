@@ -3,8 +3,8 @@ import { api } from '../api/client'
 import { useChat } from '../context/ChatContext'
 import { useRole } from '../context/RoleContext'
 import { AnswerCard } from '../components/AnswerCard'
+import { AnimatedTurn } from '../components/AnimatedTurn'
 import { Globe } from '../components/Globe'
-import { PracticeQueryChips } from '../components/PracticeQueryChips'
 import type { Answer, ChatMessage, PracticeQuery, ViewerRole } from '../types'
 
 function messageToAnswer(m: ChatMessage): Answer {
@@ -21,7 +21,7 @@ function messageToAnswer(m: ChatMessage): Answer {
 }
 
 export function AskScreen() {
-  const { viewerRole, asOf, setAsOf } = useRole()
+  const { session, viewerRole, asOf, setAsOf } = useRole()
   const { activeThreadId, messages, loadingThread, appendExchange } = useChat()
 
   const [question, setQuestion] = useState('')
@@ -33,6 +33,23 @@ export function AskScreen() {
   const [showDatePicker, setShowDatePicker] = useState(false)
 
   const streamEndRef = useRef<HTMLDivElement | null>(null)
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null)
+
+  const autoResize = () => {
+    const el = textareaRef.current
+    if (!el) return
+    el.style.height = 'auto'
+    el.style.height = `${Math.min(el.scrollHeight, 180)}px`
+  }
+  // Turns that already existed when a thread finished loading render without
+  // entrance animation; only new exchanges animate in.
+  const baselineRef = useRef(0)
+  const wasLoadingRef = useRef(false)
+
+  useEffect(() => {
+    if (wasLoadingRef.current && !loadingThread) baselineRef.current = messages.length
+    wasLoadingRef.current = loadingThread
+  }, [loadingThread, messages.length])
 
   useEffect(() => {
     api.practiceQueries(viewerRole).then(setQueries).catch(() => setQueries([]))
@@ -51,6 +68,7 @@ export function AskScreen() {
     if (!trimmed || loading) return
 
     setQuestion('')
+    requestAnimationFrame(autoResize)
     setPendingQuestion(trimmed)
     setLoading(true)
     setSlowSearch(false)
@@ -90,6 +108,10 @@ export function AskScreen() {
 
   const isEmpty = messages.length === 0 && !pendingQuestion && !loadingThread
 
+  const hour = new Date().getHours()
+  const daypart = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening'
+  const firstName = session?.display_name?.split(' ')[0] ?? 'there'
+
   return (
     <div className="chat-layout">
       <div className="chat-stream">
@@ -100,53 +122,70 @@ export function AskScreen() {
         ) : isEmpty ? (
           <div className="chat-empty">
             <div className="ask-hero">
-              <Globe size={250} />
+              <Globe size={190} />
             </div>
-            <h1>Ask Kema</h1>
-            <p className="muted">
-              Ask about approved project decisions, policies, tasks, or follow up continuously within a thread.
-            </p>
+            <h1 className="ask-greeting">
+              {daypart}, {firstName}.
+            </h1>
+            <p className="ask-sub">Can I help you with anything?</p>
             {queries.length > 0 && (
-              <div className="chat-suggestions">
-                <PracticeQueryChips queries={queries.slice(0, 5)} onPick={pick} disabled={loading} />
+              <div className="ask-cards">
+                {queries.slice(0, 4).map((q) => (
+                  <button
+                    key={q.query_id}
+                    type="button"
+                    className="ask-card"
+                    disabled={loading}
+                    onClick={() => pick(q)}
+                  >
+                    <span className="ask-card-title">{q.question}</span>
+                    <span className="ask-card-sub">{q.project_id ?? 'All projects'}</span>
+                  </button>
+                ))}
               </div>
             )}
           </div>
         ) : (
           <div className="chat-messages">
-            {messages.map((m) => {
+            {messages.map((m, idx) => {
+              const animate = idx >= baselineRef.current
               if (m.sender === 'user') {
                 return (
-                  <div key={m.msg_id} className="user-turn">
+                  <AnimatedTurn key={m.msg_id} animate={animate} className="user-turn">
                     <div className="user-bubble">
                       <div>{m.content}</div>
                       {m.as_of && (
                         <div className="user-asof">as of {m.as_of.slice(0, 10)}</div>
                       )}
                     </div>
-                  </div>
+                  </AnimatedTurn>
                 )
               }
               return (
-                <div key={m.msg_id} className="assistant-turn">
+                <AnimatedTurn key={m.msg_id} animate={animate} stagger className="assistant-turn">
                   <AnswerCard
                     answer={messageToAnswer(m)}
                     askedRole={viewerRole}
                   />
-                </div>
+                </AnimatedTurn>
               )
             })}
 
             {loading && pendingQuestion && (
               <>
-                <div className="user-turn">
+                <AnimatedTurn className="user-turn">
                   <div className="user-bubble">{pendingQuestion}</div>
-                </div>
-                <div className="assistant-turn">
+                </AnimatedTurn>
+                <AnimatedTurn className="assistant-turn">
                   <div className="card answer-card searching-turn">
-                    {slowSearch ? 'Still searching the approved records…' : 'Thinking and verifying approved records…'}
+                    <span className="thinking-text">
+                      {slowSearch ? 'Still searching the approved records' : 'Thinking and verifying approved records'}
+                    </span>
+                    <span className="thinking-dots" aria-hidden="true">
+                      <span>.</span><span>.</span><span>.</span>
+                    </span>
                   </div>
-                </div>
+                </AnimatedTurn>
               </>
             )}
             <div ref={streamEndRef} />
@@ -158,11 +197,15 @@ export function AskScreen() {
         {error && <p className="error" style={{ margin: '0 0 0.5rem' }}>{error}</p>}
         <div className="chat-composer">
           <textarea
-            rows={2}
+            ref={textareaRef}
+            rows={1}
             value={question}
-            onChange={(e) => setQuestion(e.target.value)}
+            onChange={(e) => {
+              setQuestion(e.target.value)
+              autoResize()
+            }}
             onKeyDown={handleKeyDown}
-            placeholder="Message Kema… (Enter to send, Shift+Enter for new line)"
+            placeholder="Message Kema…"
             disabled={loading}
           />
           <div className="composer-bar">
@@ -170,9 +213,10 @@ export function AskScreen() {
               <button
                 type="button"
                 className="date-toggle-btn"
+                title="Answer as of a past date"
                 onClick={() => setShowDatePicker((v) => !v)}
               >
-                As-of: {asOf ? asOf.slice(0, 10) : 'Latest'}
+                {asOf ? `As of ${asOf.slice(0, 10)}` : 'As of: Latest'}
               </button>
               {showDatePicker && (
                 <>
@@ -182,7 +226,7 @@ export function AskScreen() {
                     onChange={(e) => setAsOf(e.target.value)}
                   />
                   {asOf && (
-                    <button type="button" onClick={() => setAsOf('')}>
+                    <button type="button" className="date-toggle-btn" onClick={() => setAsOf('')}>
                       Reset
                     </button>
                   )}
@@ -191,11 +235,20 @@ export function AskScreen() {
             </div>
             <button
               type="button"
-              className="primary"
+              className="send-btn"
+              aria-label="Send message"
               onClick={() => void sendMessage(question)}
               disabled={loading || !question.trim()}
             >
-              {loading ? 'Sending…' : 'Send'}
+              <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <path
+                  d="M8 13V3M8 3L3.5 7.5M8 3l4.5 4.5"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
             </button>
           </div>
         </div>
