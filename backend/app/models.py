@@ -115,6 +115,7 @@ class LoggedQuery(Base):
     cited_ids: Mapped[list[str] | None] = mapped_column(ARRAY(String))
     refused: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
     flagged_input: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
+    flagged_context: Mapped[bool] = mapped_column(Boolean, default=False, server_default=text("false"))
     latency_ms: Mapped[int | None] = mapped_column(Integer)
     created_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), server_default=text("now()")

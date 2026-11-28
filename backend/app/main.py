@@ -10,10 +10,12 @@ from app.routers import (
     health,
     ingest,
     meetings,
+    messages,
     people,
     practice_queries,
     projects,
     query,
+    tasks,
 )
 
 app = FastAPI(title="Kema", description="Cited, as-of, RBAC-aware answers over the PS01 corpus")
@@ -32,6 +34,8 @@ for router in (
     documents.router,
     projects.router,
     meetings.router,
+    tasks.router,
+    messages.router,
     people.router,
     practice_queries.router,
     eval.router,

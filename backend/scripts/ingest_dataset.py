@@ -7,6 +7,7 @@ Usage:
 """
 
 import io
+import re
 import sys
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -17,6 +18,7 @@ from sqlalchemy.orm import Session
 
 # Dataset convention (Readme sheet): all timestamps are IST wall times.
 IST_TZ = timezone(timedelta(hours=5, minutes=30), name="IST")
+_ISO_TS_RE = re.compile(r"^\d{4}-\d{2}-\d{2}[ T]\d{2}:\d{2}(:\d{2})?$")
 
 # sheet name -> (table, ordered column list). Names mirror the dataset exactly.
 SHEETS: dict[str, tuple[str, list[str]]] = {
@@ -56,9 +58,17 @@ INSERT_ORDER = [
 
 
 def _coerce(v: object) -> object:
-    """Blank -> NULL; naive datetimes are IST wall times per the dataset Readme."""
+    """Blank -> NULL; naive datetimes and ISO timestamp strings are IST wall times per Readme."""
     if v is None or v == "":
         return None
+    if isinstance(v, str):
+        s = v.strip()
+        if not s:
+            return None
+        if _ISO_TS_RE.match(s):
+            dt = datetime.fromisoformat(s)
+            return dt.replace(tzinfo=IST_TZ) if dt.tzinfo is None else dt
+        return v
     if isinstance(v, datetime) and v.tzinfo is None:
         return v.replace(tzinfo=IST_TZ)
     return v
@@ -112,7 +122,7 @@ def ingest_xlsx(db: Session, payload: bytes, add_fixtures: bool = True) -> dict[
             )
         counts[table] = len(rows)
 
-    db.commit()
+    db.flush()
 
     # Injection fixture (TRD section 8): the official dataset ships none, so we
     # add one clearly-marked synthetic Reference doc to exercise demo beat 5.
@@ -138,14 +148,15 @@ def ingest_xlsx(db: Session, payload: bytes, add_fixtures: bool = True) -> dict[
             },
         )
         counts["fixtures"] = 1
-    db.commit()
+    db.flush()
 
-    # Rebuild derived chunks + embeddings (FR2). Runs on every ingest so the
-    # corpus and its index never drift apart.
+    # Rebuild derived chunks + embeddings (FR2) inside the same atomic
+    # transaction so readers see the prior corpus until the swap commits.
     from app.services.chunking import rebuild_chunks
     from app.services.llm import get_embedder
 
-    counts["chunks"] = rebuild_chunks(db, get_embedder().embed_batch)
+    counts["chunks"] = rebuild_chunks(db, get_embedder().embed_batch, commit=False)
+    db.commit()
     return counts
 
 

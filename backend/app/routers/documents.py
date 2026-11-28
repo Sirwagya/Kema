@@ -1,29 +1,94 @@
+from datetime import datetime, timedelta, timezone
+
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.db.session import get_db
+from app.models import Document, Person, Project
 from app.schemas import (
+    DocStatus,
+    DocumentCreateIn,
     DocumentDetailOut,
     DocumentOut,
     MeetingOut,
     PersonOut,
     TaskOut,
     ViewerRole,
+    Visibility,
 )
+from app.services.chunking import index_record_chunks, next_prefixed_id
 
 router = APIRouter(prefix="/api", tags=["documents"])
+IST_TZ = timezone(timedelta(hours=5, minutes=30), name="IST")
+
+
+@router.post("/documents", response_model=DocumentOut, status_code=201)
+def create_document(payload: DocumentCreateIn, db: Session = Depends(get_db)) -> DocumentOut:
+    """Add a single document incrementally and index its chunks for retrieval."""
+    if db.get(Project, payload.project_id) is None:
+        raise HTTPException(status_code=404, detail=f"project_id '{payload.project_id}' not found")
+    if payload.author_id and db.get(Person, payload.author_id) is None:
+        raise HTTPException(status_code=404, detail=f"author_id '{payload.author_id}' not found")
+
+    doc_id = (payload.doc_id or "").strip() or next_prefixed_id(db, "documents", "doc_id", "D")
+    if db.get(Document, doc_id) is not None:
+        raise HTTPException(status_code=409, detail=f"doc_id '{doc_id}' already exists")
+
+    if payload.supersedes_doc:
+        if payload.supersedes_doc == doc_id:
+            raise HTTPException(status_code=422, detail="supersedes_doc cannot reference itself")
+        if db.get(Document, payload.supersedes_doc) is None:
+            raise HTTPException(
+                status_code=404, detail=f"supersedes_doc '{payload.supersedes_doc}' not found"
+            )
+
+    ts = payload.timestamp or datetime.now(IST_TZ)
+    if ts.tzinfo is None:
+        ts = ts.replace(tzinfo=IST_TZ)
+
+    doc = Document(
+        doc_id=doc_id,
+        project_id=payload.project_id,
+        title=payload.title,
+        status=payload.status,
+        timestamp=ts,
+        author_id=payload.author_id,
+        visibility=payload.visibility,
+        supersedes_doc=payload.supersedes_doc,
+        body=payload.body,
+    )
+    db.add(doc)
+    db.flush()
+    index_record_chunks(
+        db,
+        source_table="documents",
+        source_id=doc.doc_id,
+        project_id=doc.project_id,
+        visibility=doc.visibility,
+        ts=doc.timestamp,
+        body=doc.body,
+    )
+    db.commit()
+    db.refresh(doc)
+    return DocumentOut.model_validate(doc, from_attributes=True)
 
 
 @router.get("/documents", response_model=list[DocumentOut])
 def list_documents(
     viewer_role: ViewerRole = Query(...),
     project_id: str | None = None,
-    status: str | None = None,
+    status: DocStatus | None = None,
+    visibility: Visibility | None = None,
+    as_of: datetime | None = None,
+    date_from: datetime | None = None,
+    date_to: datetime | None = None,
+    q: str | None = None,
     db: Session = Depends(get_db),
 ) -> list[DocumentOut]:
     # The server applies the role filter on top of any UI filter: the frontend
     # never filters visibility itself.
+    search_pat = f"%{q.strip()}%" if q and q.strip() else None
     rows = db.execute(
         text("""
             SELECT d.* FROM documents d
@@ -31,9 +96,23 @@ def list_documents(
             WHERE d.visibility = ANY(a.allowed_visibility)
               AND (CAST(:project_id AS text) IS NULL OR d.project_id = :project_id)
               AND (CAST(:status AS text) IS NULL OR d.status = :status)
+              AND (CAST(:visibility AS text) IS NULL OR d.visibility = :visibility)
+              AND (CAST(:as_of AS timestamptz) IS NULL OR d.timestamp <= :as_of)
+              AND (CAST(:date_from AS timestamptz) IS NULL OR d.timestamp >= :date_from)
+              AND (CAST(:date_to AS timestamptz) IS NULL OR d.timestamp <= :date_to)
+              AND (CAST(:search AS text) IS NULL OR d.title ILIKE :search OR d.body ILIKE :search OR d.doc_id ILIKE :search)
             ORDER BY d.timestamp DESC
         """),
-        {"role": viewer_role, "project_id": project_id, "status": status},
+        {
+            "role": viewer_role,
+            "project_id": project_id,
+            "status": status,
+            "visibility": visibility,
+            "as_of": as_of,
+            "date_from": date_from,
+            "date_to": date_to,
+            "search": search_pat,
+        },
     ).mappings()
     return [DocumentOut(**dict(r)) for r in rows]
 
@@ -61,17 +140,20 @@ def get_document(
     if doc is None:
         raise HTTPException(status_code=404, detail="not found")
 
-    # Supersede chain, both directions, restricted to role-visible docs. The
-    # dataset's projects share one visibility, so chains never cross roles.
-    project_docs = db.execute(
-        text("""
-            SELECT d.* FROM documents d
-            JOIN access_rules a ON a.viewer_role = :role
-            WHERE d.project_id = :project_id AND d.visibility = ANY(a.allowed_visibility)
-        """),
-        {"role": viewer_role, "project_id": doc["project_id"]},
-    ).mappings()
-    by_id = {r["doc_id"]: dict(r) for r in project_docs}
+    # Supersede chain, both directions, restricted to role-visible docs.
+    project_docs_rows = list(
+        db.execute(
+            text("""
+                SELECT d.* FROM documents d
+                JOIN access_rules a ON a.viewer_role = :role
+                WHERE d.project_id = :project_id AND d.visibility = ANY(a.allowed_visibility)
+                ORDER BY d.timestamp ASC
+            """),
+            {"role": viewer_role, "project_id": doc["project_id"]},
+        ).mappings()
+    )
+    project_docs = [dict(r) for r in project_docs_rows]
+    by_id = {d["doc_id"]: d for d in project_docs}
 
     ancestors: list[dict] = []
     cursor = doc.get("supersedes_doc")
@@ -82,11 +164,15 @@ def get_document(
     successors: list[dict] = []
     frontier = [doc["doc_id"]]
     while frontier:
-        nxt = [d for d in by_id.values() if d.get("supersedes_doc") in frontier
-               and d["doc_id"] not in {s["doc_id"] for s in successors}]
+        nxt = [
+            d
+            for d in by_id.values()
+            if d.get("supersedes_doc") in frontier and d["doc_id"] not in {s["doc_id"] for s in successors}
+        ]
         successors.extend(nxt)
         frontier = [d["doc_id"] for d in nxt]
     chain = sorted([*reversed(ancestors), doc, *successors], key=lambda d: d["timestamp"])
+    direct_successors = [d["doc_id"] for d in project_docs if d.get("supersedes_doc") == doc["doc_id"]]
 
     author_row = None
     if doc.get("author_id"):
@@ -119,6 +205,9 @@ def get_document(
         **doc,
         author=PersonOut(**author_row) if author_row else None,
         chain=[DocumentOut(**d) for d in chain],
+        is_superseded=bool(direct_successors),
+        superseded_by=direct_successors,
+        project_documents=[DocumentOut(**d) for d in project_docs],
         related_tasks=[TaskOut(**dict(t)) for t in related_tasks],
         meeting=MeetingOut(**dict(meeting_row._mapping)) if meeting_row else None,
     )

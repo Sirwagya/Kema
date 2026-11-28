@@ -118,9 +118,12 @@ CREATE TABLE IF NOT EXISTS queries (
     cited_ids text[],
     refused boolean NOT NULL DEFAULT false,
     flagged_input boolean NOT NULL DEFAULT false,
+    flagged_context boolean NOT NULL DEFAULT false,
     latency_ms integer,
     created_at timestamptz NOT NULL DEFAULT now()
 );
+
+ALTER TABLE queries ADD COLUMN IF NOT EXISTS flagged_context boolean NOT NULL DEFAULT false;
 
 CREATE TABLE IF NOT EXISTS eval_runs (
     run_id bigserial PRIMARY KEY,
