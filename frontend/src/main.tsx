@@ -5,6 +5,7 @@ import { RoleProvider, useRole } from './context/RoleContext'
 import { ChatProvider } from './context/ChatContext'
 import { api } from './api/client'
 import { AppSidebar } from './components/AppSidebar'
+import { Velaris } from './components/Velaris'
 import { LoginScreen } from './screens/LoginScreen'
 import { AskScreen } from './screens/AskScreen'
 import { LibraryScreen } from './screens/LibraryScreen'
@@ -93,6 +94,7 @@ createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <BrowserRouter>
       <RoleProvider>
+        <Velaris className="velaris-bg" />
         <AuthGate />
       </RoleProvider>
     </BrowserRouter>

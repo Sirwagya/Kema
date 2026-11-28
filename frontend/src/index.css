@@ -299,6 +299,30 @@ main {
   margin: 0 auto;
   position: relative;
 }
+/* Velaris WebGL animated background lives behind the whole app. The
+   container carries a static grey gradient as the no-WebGL fallback. */
+.velaris-bg {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(ellipse 46% 42% at 24% 18%, rgba(168, 178, 192, 0.10) 0%, rgba(168, 178, 192, 0) 68%),
+    radial-gradient(ellipse 44% 46% at 76% 26%, rgba(122, 130, 144, 0.11) 0%, rgba(122, 130, 144, 0) 68%),
+    radial-gradient(ellipse 40% 42% at 55% 82%, rgba(196, 203, 214, 0.06) 0%, rgba(196, 203, 214, 0) 70%);
+}
+.dia-sweeping,
+.dia-sweeping * {
+  color: transparent !important;
+  -webkit-text-fill-color: transparent !important;
+}
+
+.velaris-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
 /* ambient wash behind the whole chat surface */
 .chat-layout::before {
   content: '';
@@ -306,8 +330,8 @@ main {
   inset: -4% -18% auto;
   height: 62%;
   background:
-    radial-gradient(ellipse 42% 60% at 30% 0%, rgba(124, 108, 240, 0.075) 0%, rgba(124, 108, 240, 0) 70%),
-    radial-gradient(ellipse 42% 60% at 72% 0%, rgba(66, 128, 235, 0.075) 0%, rgba(66, 128, 235, 0) 70%);
+    radial-gradient(ellipse 42% 60% at 30% 0%, rgba(160, 170, 185, 0.07) 0%, rgba(160, 170, 185, 0) 70%),
+    radial-gradient(ellipse 42% 60% at 72% 0%, rgba(118, 126, 140, 0.07) 0%, rgba(118, 126, 140, 0) 70%);
   pointer-events: none;
 }
 
@@ -332,9 +356,9 @@ main {
   width: 150%;
   height: 78%;
   background:
-    radial-gradient(ellipse 42% 52% at 36% 32%, rgba(133, 110, 245, 0.17) 0%, rgba(133, 110, 245, 0) 70%),
-    radial-gradient(ellipse 42% 52% at 64% 26%, rgba(70, 134, 240, 0.16) 0%, rgba(70, 134, 240, 0) 70%),
-    radial-gradient(ellipse 30% 34% at 50% 58%, rgba(90, 120, 235, 0.10) 0%, rgba(90, 120, 235, 0) 72%);
+    radial-gradient(ellipse 42% 52% at 36% 32%, rgba(175, 184, 198, 0.15) 0%, rgba(175, 184, 198, 0) 70%),
+    radial-gradient(ellipse 42% 52% at 64% 26%, rgba(128, 136, 150, 0.14) 0%, rgba(128, 136, 150, 0) 70%),
+    radial-gradient(ellipse 30% 34% at 50% 58%, rgba(150, 158, 172, 0.09) 0%, rgba(150, 158, 172, 0) 72%);
   pointer-events: none;
   animation: hero-drift 26s ease-in-out infinite alternate;
 }
@@ -718,6 +742,26 @@ input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-
   border: 0;
   border-top: 1px solid #2a2e37;
   margin: 0.9rem 0;
+}
+/* inline record citations read as compact chips, not raw underlined URLs */
+a.md-link[href^="/documents/"],
+a.md-link[href*="meeting="] {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.78em;
+  padding: 0.02em 0.38em;
+  border: 1px solid #2c313c;
+  border-radius: 5px;
+  background: #1d222b;
+  color: #9db4d6;
+  text-decoration: none;
+  white-space: nowrap;
+  vertical-align: baseline;
+}
+a.md-link[href^="/documents/"]:hover,
+a.md-link[href*="meeting="]:hover {
+  border-color: #4a566b;
+  color: #c3d4ec;
+  text-decoration: none;
 }
 .md-link {
   color: #7cb8ff;

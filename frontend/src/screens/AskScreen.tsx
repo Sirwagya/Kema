@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
+import { BorderBeam } from 'border-beam'
+import { DiaTextReveal } from '../components/DiaTextReveal'
 import { api } from '../api/client'
 import { useChat } from '../context/ChatContext'
 import { useRole } from '../context/RoleContext'
@@ -125,7 +127,7 @@ export function AskScreen() {
               <Globe size={190} />
             </div>
             <h1 className="ask-greeting">
-              {daypart}, {firstName}.
+              <DiaTextReveal text={`${daypart}, ${firstName}.`} />
             </h1>
             <p className="ask-sub">Can I help you with anything?</p>
             {queries.length > 0 && (
@@ -195,6 +197,7 @@ export function AskScreen() {
 
       <div className="chat-composer-wrap">
         {error && <p className="error" style={{ margin: '0 0 0.5rem' }}>{error}</p>}
+        <BorderBeam size="line" colorVariant="mono" staticColors duration={4.5} borderRadius={20} strength={0.7}>
         <div className="chat-composer">
           <textarea
             ref={textareaRef}
@@ -252,6 +255,7 @@ export function AskScreen() {
             </button>
           </div>
         </div>
+        </BorderBeam>
       </div>
     </div>
   )
