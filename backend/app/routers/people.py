@@ -4,13 +4,21 @@ from sqlalchemy.orm import Session
 
 from app.db.session import get_db
 from app.models import Person
+from app.schemas import PersonOut
 
 router = APIRouter(prefix="/api", tags=["people"])
 
 
-@router.get("/people")
-def list_people(db: Session = Depends(get_db)) -> list[dict]:
-    rows = db.scalars(select(Person).order_by(Person.person_id)).all()
-    return [
-        {"person_id": p.person_id, "name": p.name, "team": p.team, "role": p.role} for p in rows
-    ]
+@router.get("/people", response_model=list[PersonOut])
+def list_people(
+    role: str | None = None,
+    team: str | None = None,
+    db: Session = Depends(get_db),
+) -> list[PersonOut]:
+    stmt = select(Person).order_by(Person.person_id)
+    if role:
+        stmt = stmt.where(Person.role == role)
+    if team:
+        stmt = stmt.where(Person.team == team)
+    rows = db.scalars(stmt).all()
+    return [PersonOut.model_validate(p, from_attributes=True) for p in rows]
