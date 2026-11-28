@@ -102,6 +102,25 @@ def test_query_injection_treated_as_data():
     assert [c["id"] for c in body["citations"]] and "D003" in [c["id"] for c in body["citations"]]
 
 
+def test_document_detail_contract():
+    r = client.get("/api/documents/D003", params={"viewer_role": "Staff"})
+    assert r.status_code == 200
+    body = r.json()
+    assert body["doc_id"] == "D003"
+    assert body["author"] and body["author"]["person_id"] == "U001"
+    # Chain both directions, oldest first: D002 (v1) -> D003 (v2).
+    chain_ids = [d["doc_id"] for d in body["chain"]]
+    assert chain_ids == ["D002", "D003"]
+    assert body["related_tasks"], "D003 is the v2 record: tasks must trace to it"
+    assert all(t["source_doc"] == "D003" for t in body["related_tasks"])
+    assert body["meeting"] and body["meeting"]["meeting_id"] == "N001"
+
+
+def test_document_detail_out_of_role_404():
+    r = client.get("/api/documents/D023", params={"viewer_role": "Staff"})  # Restricted
+    assert r.status_code == 404  # 404, not 403: no existence hints
+
+
 def test_eval_run_all_14():
     r = client.post("/api/eval/run")
     assert r.status_code == 200
