@@ -7,7 +7,6 @@ import { useRole } from '../context/RoleContext'
 import { AnswerCard } from '../components/AnswerCard'
 import { AnimatedTurn } from '../components/AnimatedTurn'
 import ThinkingIndicator from '../components/ThinkingIndicator'
-import { Globe } from '../components/Globe'
 import type { Answer, ChatMessage, PracticeQuery, ViewerRole } from '../types'
 
 function messageToAnswer(m: ChatMessage): Answer {
@@ -124,9 +123,6 @@ export function AskScreen() {
           </p>
         ) : isEmpty ? (
           <div className="chat-empty">
-            <div className="ask-hero">
-              <Globe size={190} />
-            </div>
             <h1 className="ask-greeting">
               <DiaTextReveal text={`${daypart}, ${firstName}.`} />
             </h1>

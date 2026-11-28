@@ -506,18 +506,7 @@ main {
 @media (max-width: 640px) {
   .ask-cards { grid-template-columns: 1fr; }
 }
-.ask-hero {
-  position: relative;
-  display: inline-block;
-  margin-bottom: 0.25rem;
-}
-.ask-hero::before {
-  content: '';
-  position: absolute;
-  inset: -18%;
-  background: radial-gradient(circle, rgba(76, 142, 230, 0.14) 0%, rgba(76, 142, 230, 0) 62%);
-  pointer-events: none;
-}
+
 .globe-canvas { display: block; }
 
 .chat-messages {
