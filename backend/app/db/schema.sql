@@ -220,3 +220,26 @@ CREATE TABLE IF NOT EXISTS chat_messages (
 
 CREATE INDEX IF NOT EXISTS idx_chat_threads_role_updated ON chat_threads (viewer_role, updated_at DESC);
 CREATE INDEX IF NOT EXISTS idx_chat_messages_thread_id ON chat_messages (thread_id, msg_id ASC);
+
+-- Login: one seeded account per role for the demo, sessions in Postgres.
+CREATE TABLE IF NOT EXISTS app_users (
+    username text PRIMARY KEY,
+    password_hash text NOT NULL,
+    display_name text NOT NULL,
+    role text NOT NULL CHECK (role IN ('External','Staff','Manager'))
+);
+
+CREATE TABLE IF NOT EXISTS auth_sessions (
+    token text PRIMARY KEY,
+    username text NOT NULL REFERENCES app_users(username) ON DELETE CASCADE,
+    created_at timestamptz NOT NULL DEFAULT now(),
+    expires_at timestamptz NOT NULL
+);
+
+CREATE INDEX IF NOT EXISTS idx_auth_sessions_expiry ON auth_sessions (expires_at);
+
+INSERT INTO app_users (username, password_hash, display_name, role) VALUES
+    ('manager',  'pbkdf2$100000$a1b2c3d4e5f60718$a5c260dcfad58d28a3786f9d838254b8985386372163537338cb6cf3a3824145', 'Ananya Iyer', 'Manager'),
+    ('staff',    'pbkdf2$100000$b2c3d4e5f6071829$38a03890e5d1326f4bdf4e8b413e4a6caffca680c171c74716e1c6fc735051e4', 'Rahul Verma', 'Staff'),
+    ('external', 'pbkdf2$100000$c3d4e5f60718293a$c5d231a5613d3a3b905aaf6cfb9491a72c5d3e6ac3198ab868fcb6e3fcfcdaab', 'Priya Nair', 'External')
+ON CONFLICT (username) DO NOTHING;

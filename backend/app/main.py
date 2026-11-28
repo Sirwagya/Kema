@@ -4,6 +4,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.core.config import get_settings
 from app.routers import (
     admin,
+    auth,
     documents,
     eval,
     graph,
@@ -29,6 +30,7 @@ app.add_middleware(
 
 for router in (
     health.router,
+    auth.router,
     query.router,
     threads.router,
     documents.router,
