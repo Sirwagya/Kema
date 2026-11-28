@@ -203,3 +203,15 @@ export interface DocumentAudit {
   changes: Record<string, { from?: string | null; to?: string | null; from_chars?: number; to_chars?: number }>
   created_at: string
 }
+
+export interface Analytics {
+  total_queries: number
+  last_24h: number
+  refusal_rate: number
+  flagged_rate: number
+  p50_latency_ms: number | null
+  p95_latency_ms: number | null
+  by_role: Record<string, number>
+  per_day: { day: string; count: number; refused: number }[]
+  top_cited: { doc_id: string; count: number }[]
+}

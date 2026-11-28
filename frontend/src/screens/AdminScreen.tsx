@@ -2,13 +2,14 @@ import { useCallback, useEffect, useState } from 'react'
 import { api } from '../api/client'
 import { useRole } from '../context/RoleContext'
 import { AuditTable } from '../components/AuditTable'
-import type { DocumentAudit, GuardrailLogEntry } from '../types'
+import type { Analytics, DocumentAudit, GuardrailLogEntry } from '../types'
 
 export function AdminScreen() {
   const { viewerRole } = useRole()
 
   const [health, setHealth] = useState<{ row_counts: Record<string, number>; embedding_coverage: number } | null>(null)
   const [log, setLog] = useState<GuardrailLogEntry[]>([])
+  const [stats, setStats] = useState<Analytics | null>(null)
   const [audit, setAudit] = useState<DocumentAudit[]>([])
   const [message, setMessage] = useState<string | null>(null)
   const [ingesting, setIngesting] = useState(false)
@@ -16,6 +17,7 @@ export function AdminScreen() {
   const refreshSystem = useCallback(() => {
     api.health().then(setHealth).catch(() => setHealth(null))
     api.guardrailLog(viewerRole).then(setLog).catch(() => setLog([]))
+    api.analytics(viewerRole).then(setStats).catch(() => setStats(null))
     api.documentAudit(viewerRole).then(setAudit).catch(() => setAudit([]))
   }, [viewerRole])
 
@@ -57,6 +59,37 @@ export function AdminScreen() {
         <h1 style={{ margin: 0 }}>Admin</h1>
         <button type="button" onClick={refreshSystem}>Refresh</button>
       </div>
+
+      {stats && (
+        <section className="stat-strip" aria-label="Usage analytics">
+          <div className="stat"><span className="stat-value">{stats.total_queries.toLocaleString()}</span><span className="stat-label">Queries · {stats.last_24h} in 24h</span></div>
+          <div className="stat"><span className="stat-value">{(stats.refusal_rate * 100).toFixed(1)}%</span><span className="stat-label">Refusal rate</span></div>
+          <div className="stat"><span className="stat-value">{(stats.flagged_rate * 100).toFixed(1)}%</span><span className="stat-label">Guardrail flagged</span></div>
+          <div className="stat"><span className="stat-value">{stats.p50_latency_ms == null ? '—' : Math.round(stats.p50_latency_ms)} <small>ms</small></span><span className="stat-label">Median latency</span></div>
+          <div className="stat"><span className="stat-value">{stats.p95_latency_ms == null ? '—' : Math.round(stats.p95_latency_ms)} <small>ms</small></span><span className="stat-label">p95 latency</span></div>
+          <div className="stat stat-wide">
+            <span className="stat-label">Last 7 days</span>
+            <div className="stat-bars" role="img" aria-label="Queries per day, last 7 days">
+              {stats.per_day.map((d) => {
+                const max = Math.max(...stats.per_day.map((x) => x.count), 1)
+                return (
+                  <div key={d.day} className="stat-bar" title={`${d.day}: ${d.count} queries, ${d.refused} refused`}>
+                    <div style={{ height: `${Math.max(6, (d.count / max) * 100)}%` }} />
+                  </div>
+                )
+              })}
+            </div>
+          </div>
+          <div className="stat stat-wide">
+            <span className="stat-label">Most cited</span>
+            <div className="chips">
+              {stats.top_cited.length === 0 ? <span className="muted">No answers yet</span> : stats.top_cited.map((c) => (
+                <span key={c.doc_id} className="pill pill-Internal">{c.doc_id} · {c.count}</span>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
 
       <section className="card">
         <strong>Dataset Ingest (.xlsx)</strong>
