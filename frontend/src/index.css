@@ -299,6 +299,42 @@ main {
   margin: 0 auto;
   position: relative;
 }
+/* cinematic animated gradient behind the whole app: two fixed composited
+   layers of soft radial blobs, slow transform-only drift (GPU-cheap) */
+body::before,
+body::after {
+  content: '';
+  position: fixed;
+  inset: -12%;
+  z-index: -1;
+  pointer-events: none;
+  will-change: transform;
+}
+body::before {
+  background:
+    radial-gradient(ellipse 46% 42% at 24% 18%, rgba(133, 110, 245, 0.11) 0%, rgba(133, 110, 245, 0) 68%),
+    radial-gradient(ellipse 44% 46% at 76% 26%, rgba(70, 134, 240, 0.10) 0%, rgba(70, 134, 240, 0) 68%);
+  animation: cinema-drift-a 48s ease-in-out infinite alternate;
+}
+body::after {
+  background:
+    radial-gradient(ellipse 40% 42% at 55% 82%, rgba(103, 200, 240, 0.07) 0%, rgba(103, 200, 240, 0) 70%),
+    radial-gradient(ellipse 34% 36% at 12% 70%, rgba(124, 108, 240, 0.06) 0%, rgba(124, 108, 240, 0) 70%);
+  animation: cinema-drift-b 64s ease-in-out infinite alternate;
+}
+@keyframes cinema-drift-a {
+  from { transform: translate3d(-3%, -2%, 0) scale(1); }
+  to { transform: translate3d(2.5%, 3%, 0) scale(1.07); }
+}
+@keyframes cinema-drift-b {
+  from { transform: translate3d(2.5%, 3%, 0) scale(1.05); }
+  to { transform: translate3d(-2.5%, -2.5%, 0) scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  body::before,
+  body::after { animation: none; }
+}
+
 /* ambient wash behind the whole chat surface */
 .chat-layout::before {
   content: '';
