@@ -6,6 +6,7 @@ import { useChat } from '../context/ChatContext'
 import { useRole } from '../context/RoleContext'
 import { AnswerCard } from '../components/AnswerCard'
 import { AnimatedTurn } from '../components/AnimatedTurn'
+import ThinkingIndicator from '../components/ThinkingIndicator'
 import { Globe } from '../components/Globe'
 import type { Answer, ChatMessage, PracticeQuery, ViewerRole } from '../types'
 
@@ -180,12 +181,7 @@ export function AskScreen() {
                 </AnimatedTurn>
                 <AnimatedTurn className="assistant-turn">
                   <div className="card answer-card searching-turn">
-                    <span className="thinking-text">
-                      {slowSearch ? 'Still searching the approved records' : 'Thinking and verifying approved records'}
-                    </span>
-                    <span className="thinking-dots" aria-hidden="true">
-                      <span>.</span><span>.</span><span>.</span>
-                    </span>
+                    <ThinkingIndicator slow={slowSearch} />
                   </div>
                 </AnimatedTurn>
               </>

@@ -1139,3 +1139,35 @@ pre.doc-body {
   font-size: 0.85rem;
   font-style: italic;
 }
+
+/* Shining text (thinking state): silver sweep across the label. */
+.thinking-indicator {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 0.45rem;
+}
+.thinking-spark {
+  color: #cdd4df;
+  animation: thinking-pulse 1.6s ease-in-out infinite;
+  font-size: 0.85em;
+}
+.shining-text {
+  background: linear-gradient(90deg, #6b7280 0%, #6b7280 40%, #eef1f6 50%, #6b7280 60%, #6b7280 100%);
+  background-size: 200% 100%;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: shining-sweep 1.8s linear infinite;
+}
+@keyframes shining-sweep {
+  0% { background-position: 200% 0; }
+  100% { background-position: -200% 0; }
+}
+@keyframes thinking-pulse {
+  0%, 100% { opacity: 0.35; transform: scale(0.9); }
+  50% { opacity: 1; transform: scale(1.05); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .shining-text { animation: none; background: none; color: #9aa4b4; }
+  .thinking-spark { animation: none; }
+}
