@@ -501,8 +501,8 @@ main {
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 .chat-composer:focus-within {
-  border-color: #3f78c4;
-  box-shadow: 0 0 0 3px rgba(76, 142, 230, 0.14), 0 2px 12px rgba(0, 0, 0, 0.28);
+  border-color: #9aa4b5;
+  box-shadow: 0 0 0 3px rgba(200, 210, 224, 0.16), 0 2px 12px rgba(0, 0, 0, 0.28);
 }
 .chat-composer textarea {
   border: 0;
@@ -555,8 +555,8 @@ main {
   flex-shrink: 0;
   border-radius: 50%;
   border: 0;
-  background: #3f78c4;
-  color: #ffffff;
+  background: #c9d1dd;
+  color: #16181d;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -564,7 +564,7 @@ main {
   transition: background 0.15s ease, transform 0.1s ease;
 }
 .send-btn svg { width: 15px; height: 15px; }
-.send-btn:hover:not(:disabled) { background: #548fd8; }
+.send-btn:hover:not(:disabled) { background: #eef1f6; }
 .send-btn:active:not(:disabled) { transform: scale(0.94); }
 .send-btn:disabled {
   background: #2a2f3a;
@@ -599,7 +599,7 @@ input, select, textarea, button {
 }
 textarea { width: 100%; min-height: 76px; resize: vertical; }
 button { cursor: pointer; }
-button:hover:not(:disabled) { border-color: #5c9df5; }
+button:hover:not(:disabled) { border-color: #5b6472; }
 button:active:not(:disabled) { transform: translateY(0.5px); }
 button:disabled { opacity: 0.55; cursor: not-allowed; }
 button.primary {
@@ -609,12 +609,12 @@ button.primary {
 }
 button.primary:hover:not(:disabled) {
   background: #265292;
-  border-color: #5c9df5;
+  border-color: #5b6472;
 }
 input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-visible {
   outline: none;
-  border-color: #4c8ee6;
-  box-shadow: 0 0 0 2px rgba(76, 142, 230, 0.25);
+  border-color: #9aa4b5;
+  box-shadow: 0 0 0 2px rgba(200, 210, 224, 0.22);
 }
 
 .card {
@@ -844,7 +844,7 @@ a.md-link[href*="meeting="]:hover {
   text-decoration: none;
   font-size: 0.85rem;
 }
-.citation-chip:hover { border-color: #5c9df5; }
+.citation-chip:hover { border-color: #5b6472; }
 
 .banner-warn {
   background: rgba(138, 106, 36, 0.14);
@@ -1132,7 +1132,7 @@ pre.doc-body {
 }
 .logout-btn:hover:not(:disabled) {
   color: #f0f1f4;
-  border-color: #5c9df5;
+  border-color: #5b6472;
 }
 .md-img-blocked {
   color: #7d8594;
