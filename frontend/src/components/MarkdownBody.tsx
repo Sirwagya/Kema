@@ -1,0 +1,76 @@
+import ReactMarkdown, { type Components } from 'react-markdown'
+import { Link } from 'react-router-dom'
+import remarkGfm from 'remark-gfm'
+
+interface Props {
+  content: string
+}
+
+function preprocessMarkdown(raw: string): string {
+  // Clean HTML <br> tags inside Markdown table cells (which CommonMark leaves literal).
+  const normalizedLines = raw.replace(/\r\n/g, '\n').split('\n').map((line) =>
+    line.trim().startsWith('|') ? line.replace(/<br\s*\/?>/gi, ' · ') : line,
+  )
+  let text = normalizedLines.join('\n')
+
+  // Convert model-emitted lenticular citations like 【D003】 or 【N001】 outside code spans.
+  text = text.replace(
+    /(`[^`]*`)|【(D\d{3}|FIXTURE\d+)(?:[^】]*)】|【(N\d{3})(?:[^】]*)】/g,
+    (full, codeSpan: string | undefined, docId: string | undefined, meetingId: string | undefined) => {
+      if (codeSpan) return full
+      if (docId) return ` ([${docId}](/documents/${docId}))`
+      if (meetingId) return ` ([${meetingId}](/library?meeting=${meetingId}))`
+      return full
+    },
+  )
+
+  // Auto-link bare /documents/<id> paths not already wrapped in code or Markdown links.
+  text = text.replace(
+    /(`[^`]*`|\[[^\]]*\]\([^)]*\))|(\/documents\/[A-Za-z0-9_-]+)/g,
+    (full, wrapped: string | undefined, bareDoc: string | undefined) =>
+      wrapped ? full : `[${bareDoc}](${bareDoc})`,
+  )
+
+  return text
+}
+
+const components: Components = {
+  a: ({ href, children }) => {
+    if (href && href.startsWith('/')) {
+      return (
+        <Link className="md-link" to={href}>
+          {children}
+        </Link>
+      )
+    }
+    return (
+      <a className="md-link" href={href} target="_blank" rel="noreferrer">
+        {children}
+      </a>
+    )
+  },
+  h1: ({ children }) => <h3 className="md-heading">{children}</h3>,
+  h2: ({ children }) => <h3 className="md-heading">{children}</h3>,
+  h3: ({ children }) => <h4 className="md-subheading">{children}</h4>,
+  h4: ({ children }) => <h4 className="md-subheading">{children}</h4>,
+  p: ({ children }) => <p className="md-p">{children}</p>,
+  ul: ({ children }) => <ul className="md-list">{children}</ul>,
+  ol: ({ children }) => <ol className="md-list">{children}</ol>,
+  blockquote: ({ children }) => <blockquote className="md-quote">{children}</blockquote>,
+  hr: () => <hr className="md-hr" />,
+  pre: ({ children }) => <pre className="md-pre">{children}</pre>,
+  code: ({ children }) => <code className="md-code">{children}</code>,
+  table: ({ children }) => (
+    <div className="md-table-wrap">
+      <table className="md-table">{children}</table>
+    </div>
+  ),
+}
+
+export function MarkdownBody({ content }: Props) {
+  return (
+    <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>
+      {preprocessMarkdown(content)}
+    </ReactMarkdown>
+  )
+}

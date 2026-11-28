@@ -1,22 +1,23 @@
-// Fills question + role + as_of from /api/practice-queries when clicked.
-
 import type { PracticeQuery, ViewerRole } from '../types'
 
 interface Props {
   queries: PracticeQuery[]
   onPick: (q: PracticeQuery) => void
+  disabled?: boolean
 }
 
-export function PracticeQueryChips({ queries, onPick }: Props) {
+export function PracticeQueryChips({ queries, onPick, disabled }: Props) {
   return (
     <div className="chips">
       {queries.map((q) => (
         <button
           key={q.query_id}
+          type="button"
+          className="chip-btn"
+          disabled={disabled}
           onClick={() => onPick(q)}
-          title={`${q.viewer_role} / ${q.project_id} / as_of ${q.as_of}`}
         >
-          {q.query_id}: {q.question}
+          {q.question}
         </button>
       ))}
     </div>

@@ -10,10 +10,17 @@ interface RoleState {
 
 const RoleContext = createContext<RoleState | null>(null)
 
-// viewer_role + as_of live in context; the switcher renders in the header.
+export function toLocalInputValue(isoOrDate: string | Date): string {
+  const d = typeof isoOrDate === 'string' ? new Date(isoOrDate) : isoOrDate
+  if (Number.isNaN(d.getTime())) return ''
+  const pad = (n: number) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
+}
+
+// viewer_role + as_of live in context; empty asOf = Latest (current server time).
 export function RoleProvider({ children }: { children: ReactNode }) {
   const [viewerRole, setViewerRole] = useState<ViewerRole>('Staff')
-  const [asOf, setAsOf] = useState<string>(() => new Date().toISOString().slice(0, 16))
+  const [asOf, setAsOf] = useState<string>('')
   return (
     <RoleContext.Provider value={{ viewerRole, setViewerRole, asOf, setAsOf }}>
       {children}
