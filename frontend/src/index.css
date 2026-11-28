@@ -142,15 +142,14 @@ a { color: #b9c3d0; }
   display: flex;
   align-items: center;
   gap: 0.25rem;
-  border-radius: 7px;
+  border-radius: 14px;
 }
 .thread-row:hover {
   background: #181c24;
 }
 .thread-row { position: relative; }
 .thread-row.active {
-  background: #262b35;
-  box-shadow: inset 3px 0 0 #9aa4b5;
+  background: #1e232c;
 }
 
 .thread-btn {

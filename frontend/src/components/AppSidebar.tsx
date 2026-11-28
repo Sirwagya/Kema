@@ -87,7 +87,7 @@ export function AppSidebar() {
                     }}
                   >
                     <svg viewBox="0 0 16 16" aria-hidden="true" fill={pinned.includes(t.thread_id) ? 'currentColor' : 'none'}>
-                      <path d="M4 2.5h8v11L8 10.5 4 13.5z" stroke="currentColor" strokeWidth="1.4" strokeLinejoin="round" />
+                      <path d="M6 2h4l-.6 4.2L12 8.5V10H8.8V14H7.2V10H4V8.5l2.6-2.3z" stroke="currentColor" strokeWidth="1.3" strokeLinejoin="round" />
                     </svg>
                   </button>
                   <button
