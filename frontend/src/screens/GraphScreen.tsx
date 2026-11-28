@@ -5,11 +5,11 @@ import { useRole } from '../context/RoleContext'
 import type { GraphData, GraphNode, ProjectSummary } from '../types'
 
 const NODE_COLORS: Record<GraphNode['kind'], string> = {
-  project: '#4c8ee6',
+  project: '#a8b0ba',
   document: '#4fb97a',
   meeting: '#d49a3a',
-  task: '#9f7be0',
-  person: '#5ab8c9',
+  task: '#c98a5c',
+  person: '#84909e',
   message: '#6e7681',
 }
 
