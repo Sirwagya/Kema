@@ -11,9 +11,9 @@
 body { margin: 0; line-height: 1.55; }
 h1 { margin: 0 0 1rem; font-size: 1.4rem; letter-spacing: -0.015em; }
 h2 { margin: 1.5rem 0 0.65rem; font-size: 1.05rem; letter-spacing: -0.01em; }
-a { color: #7db4f0; }
+a { color: #b9c3d0; }
 
-::selection { background: #2c4369; }
+::selection { background: #3a414d; }
 
 ::-webkit-scrollbar { width: 10px; height: 10px; }
 ::-webkit-scrollbar-track { background: transparent; }
@@ -56,8 +56,8 @@ a { color: #7db4f0; }
   width: 26px;
   height: 26px;
   border-radius: 7px;
-  background: #1e4273;
-  border: 1px solid #3f78c4;
+  background: #2b323d;
+  border: 1px solid #4a5260;
   color: #ffffff;
   display: inline-flex;
   align-items: center;
@@ -83,8 +83,8 @@ a { color: #7db4f0; }
   border-radius: 8px;
 }
 .new-chat-btn:hover {
-  background: #202530;
-  border-color: #4c8ee6;
+  background: #232833;
+  border-color: #4a5260;
 }
 
 .sidebar-section {
@@ -126,9 +126,9 @@ a { color: #7db4f0; }
   color: #e8eaef;
 }
 .nav-link.active {
-  background: #1a2436;
+  background: #232833;
   color: #ffffff;
-  border: 1px solid #2c4369;
+  border: 1px solid #313845;
 }
 
 .sidebar-threads {
@@ -164,7 +164,7 @@ a { color: #7db4f0; }
   background: #181c24;
 }
 .thread-row.active {
-  background: #1d2534;
+  background: #232833;
 }
 
 .thread-btn {
@@ -265,8 +265,8 @@ a { color: #7db4f0; }
   border-radius: 6px;
 }
 .role-pill.active {
-  background: #1e4273;
-  border-color: #4c8ee6;
+  background: #2b323d;
+  border-color: #5b6474;
   color: #ffffff;
   font-weight: 600;
 }
@@ -486,9 +486,9 @@ main {
   border: 1px solid #262b35;
 }
 .ask-card:hover:not(:disabled) {
-  border-color: #4c8ee6;
+  border-color: #4a5260;
   transform: translateY(-2px);
-  background: #1b2029;
+  background: #1d2129;
 }
 .ask-card-title {
   font-size: 0.85rem;
@@ -677,13 +677,13 @@ button:hover:not(:disabled) { border-color: #5b6472; }
 button:active:not(:disabled) { transform: translateY(0.5px); }
 button:disabled { opacity: 0.55; cursor: not-allowed; }
 button.primary {
-  background: #1e4273;
-  border-color: #3f78c4;
+  background: #3a424f;
+  border-color: #5b6474;
   font-weight: 600;
 }
 button.primary:hover:not(:disabled) {
-  background: #265292;
-  border-color: #5b6472;
+  background: #454e5c;
+  border-color: #6b7482;
 }
 input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-visible {
   outline: none;
@@ -818,8 +818,8 @@ input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-
 .md-quote {
   margin: 0.75rem 0;
   padding: 0.45rem 0.85rem;
-  border-left: 3px solid #4c8ee6;
-  background: rgba(76, 142, 230, 0.08);
+  border-left: 3px solid #6b7482;
+  background: rgba(148, 158, 172, 0.09);
   border-radius: 0 6px 6px 0;
   color: #cfd6e2;
 }
@@ -947,9 +947,9 @@ a.md-link[href*="meeting="]:hover {
 .banner-warn::before { content: "\26A0"; font-size: 0.9em; }
 
 .refusal {
-  background: #232028;
-  border: 1px solid #4d3f59;
-  color: #e4d8ef;
+  background: #24262c;
+  border: 1px solid #3a3f49;
+  color: #dfe3ea;
   border-radius: 6px;
   padding: 0.75rem;
 }
@@ -973,9 +973,9 @@ a.md-link[href*="meeting="]:hover {
 .pill-Approved, .pill-pass { background: #1d3a26; color: #7fd39a; }
 .pill-Draft { background: #2a2d33; color: #9aa0a8; }
 .pill-Unapproved, .pill-warn { background: #3d3319; color: #e0b45c; }
-.pill-Reference { background: #1a2c44; color: #6fa8dc; }
+.pill-Reference { background: #242a33; color: #a9b4c2; }
 .pill-Internal { background: #22262c; color: #b8bcc2; }
-.pill-Restricted, .pill-fail { background: #2d1f40; color: #b78fe0; }
+.pill-Restricted, .pill-fail { background: #332d24; color: #d9c9a8; }
 .pill-fail { background: #3f1d22; color: #f28b96; }
 
 table { width: 100%; border-collapse: collapse; margin-top: 0.5rem; font-size: 0.9rem; }
@@ -1017,7 +1017,7 @@ pre.doc-body {
   overflow: hidden;
   margin-top: 0.4rem;
 }
-.progress-fill { height: 100%; background: #4c8ee6; }
+.progress-fill { height: 100%; background: #9aa4b5; }
 
 .graph-layout {
   display: grid;
@@ -1104,7 +1104,7 @@ pre.doc-body {
   justify-content: center;
   padding: 2rem 1rem;
   background:
-    radial-gradient(ellipse 60% 45% at 50% 0%, rgba(76, 142, 230, 0.08) 0%, rgba(76, 142, 230, 0) 70%),
+    radial-gradient(ellipse 60% 45% at 50% 0%, rgba(150, 160, 175, 0.07) 0%, rgba(150, 160, 175, 0) 70%),
     #14161a;
 }
 .login-card {
@@ -1126,7 +1126,7 @@ pre.doc-body {
   content: '';
   position: absolute;
   inset: -22%;
-  background: radial-gradient(circle, rgba(76, 142, 230, 0.16) 0%, rgba(76, 142, 230, 0) 62%);
+  background: radial-gradient(circle, rgba(150, 160, 175, 0.14) 0%, rgba(150, 160, 175, 0) 62%);
   pointer-events: none;
 }
 .login-brand {
@@ -1184,7 +1184,7 @@ pre.doc-body {
   text-align: left;
 }
 .demo-cred:hover:not(:disabled) {
-  border-color: #4c8ee6;
+  border-color: #4a5260;
   transform: translateY(-1px);
 }
 .demo-cred-role {
@@ -1192,7 +1192,7 @@ pre.doc-body {
   font-weight: 700;
   text-transform: uppercase;
   letter-spacing: 0.05em;
-  color: #7db4f0;
+  color: #a9b4c2;
 }
 .demo-cred-name {
   font-size: 0.85rem;
