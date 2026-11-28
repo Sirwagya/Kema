@@ -97,6 +97,7 @@ class PracticeQueryOut(BaseModel):
 
 class EvalResultOut(BaseModel):
     query_id: str
+    question: str = ""
     expected: Literal["ANSWER", "REFUSE"]
     passed: bool
     got: QueryResponse

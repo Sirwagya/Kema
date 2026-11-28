@@ -145,6 +145,7 @@ def evaluate_practice_queries(db: Session, llm) -> EvalReportOut:
         results.append(
             EvalResultOut(
                 query_id=r["query_id"],
+                question=r["question"],
                 expected=expected,
                 passed=passed,
                 got=resp,

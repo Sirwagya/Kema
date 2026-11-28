@@ -298,7 +298,6 @@ main {
 }
 .chat-suggestions {
   margin-top: 1.5rem;
-  text-align: left;
 }
 
 .chat-messages {
@@ -714,6 +713,49 @@ pre.doc-body {
   background: #121418;
   border: 1px solid #2a2d33;
   border-radius: 8px;
+}
+.graph-edge {
+  stroke: #363d4a;
+  transition: stroke 0.15s ease, opacity 0.15s ease;
+}
+.graph-edge.active { stroke: #8fb6ec; }
+.graph-edge.dimmed { opacity: 0.12; }
+.graph-node { transition: opacity 0.15s ease; }
+.graph-node.dimmed { opacity: 0.25; }
+.graph-node circle { transition: stroke 0.12s ease; }
+.graph-label {
+  fill: #cfd3da;
+  font-size: 10px;
+  pointer-events: none;
+}
+.graph-label.center {
+  fill: #ffffff;
+  font-size: 11px;
+  font-weight: 600;
+}
+.graph-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 1rem;
+  padding: 0.55rem 0.25rem 0;
+}
+.graph-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  color: #9aa0a8;
+  font-size: 0.78rem;
+}
+.graph-legend-item i {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  display: inline-block;
+}
+.eval-question {
+  font-size: 0.78rem;
+  margin-top: 0.15rem;
+  max-width: 320px;
 }
 .timeline-item {
   display: flex;

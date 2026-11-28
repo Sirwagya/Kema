@@ -98,15 +98,13 @@ export function AskScreen() {
           </p>
         ) : isEmpty ? (
           <div className="chat-empty">
-            <span className="pill pill-Approved">{viewerRole}</span>
             <h1>Ask Kema</h1>
             <p className="muted">
               Ask about approved project decisions, policies, tasks, or follow up continuously within a thread.
             </p>
             {queries.length > 0 && (
               <div className="chat-suggestions">
-                <div className="sidebar-section-label">Suggested questions</div>
-                <PracticeQueryChips queries={queries} onPick={pick} disabled={loading} />
+                <PracticeQueryChips queries={queries.slice(0, 5)} onPick={pick} disabled={loading} />
               </div>
             )}
           </div>
@@ -142,7 +140,7 @@ export function AskScreen() {
                 </div>
                 <div className="assistant-turn">
                   <div className="card answer-card searching-turn">
-                    {slowSearch ? 'Still searching 770 records…' : 'Thinking and verifying approved records…'}
+                    {slowSearch ? 'Still searching the approved records…' : 'Thinking and verifying approved records…'}
                   </div>
                 </div>
               </>

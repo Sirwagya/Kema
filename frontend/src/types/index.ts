@@ -126,6 +126,7 @@ export interface PracticeQuery {
 
 export interface EvalResult {
   query_id: string
+  question?: string
   expected: 'ANSWER' | 'REFUSE'
   passed: boolean
   got: Answer

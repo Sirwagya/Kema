@@ -5,6 +5,12 @@ import { CitationChip } from '../components/CitationChip'
 import type { EvalReport, EvalRunSummary } from '../types'
 
 // Reads like a test report: the 14/14 chip should land in two seconds.
+function percentile(sorted: number[], p: number): number {
+  if (sorted.length === 0) return 0
+  const idx = Math.min(sorted.length - 1, Math.ceil((p / 100) * sorted.length) - 1)
+  return sorted[idx]
+}
+
 export function EvalScreen() {
   const { viewerRole } = useRole()
   const [report, setReport] = useState<EvalReport | null>(null)
@@ -43,6 +49,13 @@ export function EvalScreen() {
     }
   }
 
+  const latencyStats = report
+    ? (() => {
+        const lat = report.results.map((r) => r.got.latency_ms).sort((a, b) => a - b)
+        return { p50: percentile(lat, 50), p95: percentile(lat, 95) }
+      })()
+    : null
+
   return (
     <>
       <h1>Eval Dashboard</h1>
@@ -53,6 +66,11 @@ export function EvalScreen() {
         {report && (
           <span className={`score-chip ${report.passed_count === report.total ? '' : 'partial'}`}>
             Run #{report.run_id}: {report.passed_count}/{report.total} pass
+          </span>
+        )}
+        {latencyStats && (
+          <span className="muted">
+            latency p50 {latencyStats.p50} ms · p95 {latencyStats.p95} ms
           </span>
         )}
       </div>
@@ -74,7 +92,10 @@ export function EvalScreen() {
           <tbody>
             {report.results.map((r) => (
               <tr key={r.query_id}>
-                <td><strong>{r.query_id}</strong></td>
+                <td>
+                  <strong>{r.query_id}</strong>
+                  {r.question && <div className="muted eval-question">{r.question}</div>}
+                </td>
                 <td>{r.expected}</td>
                 <td>
                   <span className={`pill ${r.passed ? 'pill-pass' : 'pill-fail'}`}>

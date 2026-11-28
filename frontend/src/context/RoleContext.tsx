@@ -18,9 +18,24 @@ export function toLocalInputValue(isoOrDate: string | Date): string {
 }
 
 // viewer_role + as_of live in context; empty asOf = Latest (current server time).
+// viewerRole persists to localStorage so a reload keeps the demo role.
+const ROLE_KEY = 'kema.viewerRole'
+
+function initialRole(): ViewerRole {
+  try {
+    const saved = localStorage.getItem(ROLE_KEY)
+    if (saved === 'External' || saved === 'Staff' || saved === 'Manager') return saved
+  } catch { /* storage unavailable */ }
+  return 'Staff'
+}
+
 export function RoleProvider({ children }: { children: ReactNode }) {
-  const [viewerRole, setViewerRole] = useState<ViewerRole>('Staff')
+  const [viewerRole, setViewerRoleState] = useState<ViewerRole>(initialRole)
   const [asOf, setAsOf] = useState<string>('')
+  const setViewerRole = (r: ViewerRole) => {
+    setViewerRoleState(r)
+    try { localStorage.setItem(ROLE_KEY, r) } catch { /* storage unavailable */ }
+  }
   return (
     <RoleContext.Provider value={{ viewerRole, setViewerRole, asOf, setAsOf }}>
       {children}
