@@ -19,7 +19,7 @@ a { color: #b9c3d0; }
 ::-webkit-scrollbar-track { background: transparent; }
 ::-webkit-scrollbar-thumb {
   background: #2b303b;
-  border-radius: 6px;
+  border-radius: 10px;
   border: 2px solid #14161a;
 }
 ::-webkit-scrollbar-thumb:hover { background: #394050; }
@@ -54,7 +54,7 @@ a { color: #b9c3d0; }
 .brand-mark {
   width: 26px;
   height: 26px;
-  border-radius: 7px;
+  border-radius: 11px;
   background: #2b323d;
   border: 1px solid #4a5260;
   color: #ffffff;
@@ -97,7 +97,7 @@ a { color: #b9c3d0; }
   align-items: center;
   justify-content: space-between;
   padding: 0.42rem 0.65rem;
-  border-radius: 7px;
+  border-radius: 11px;
   color: #a6adb9;
   text-decoration: none;
   font-size: 0.9rem;
@@ -145,7 +145,7 @@ a { color: #b9c3d0; }
   display: flex;
   align-items: center;
   gap: 0.25rem;
-  border-radius: 14px;
+  border-radius: 18px;
 }
 .thread-row:hover {
   background: #181c24;
@@ -161,7 +161,7 @@ a { color: #b9c3d0; }
   background: transparent;
   border: 0;
   text-align: left;
-  padding: 0.42rem 0.55rem;
+  padding: 0.5rem 0.55rem 0.5rem 1rem;
   font-size: 0.86rem;
   color: #c8cdd6;
   white-space: nowrap;
@@ -256,7 +256,7 @@ a { color: #b9c3d0; }
   background: #171a21;
   border: 1px solid #292e39;
   color: #9aa2b0;
-  border-radius: 6px;
+  border-radius: 10px;
 }
 .role-pill.active {
   background: #2b323d;
@@ -331,7 +331,7 @@ a { color: #b9c3d0; }
   background: #262b35;
   color: #e8e6e3;
   border: 1px solid transparent;
-  border-radius: 12px;
+  border-radius: 16px;
   padding: 0.42rem 0.8rem;
   font-size: 0.92rem;
   font-weight: 600;
@@ -357,7 +357,7 @@ a { color: #b9c3d0; }
   left: 0;
   min-width: 11rem;
   background: #262b35;
-  border-radius: 12px;
+  border-radius: 16px;
   box-shadow: 0 10px 32px rgba(0, 0, 0, 0.45);
   padding: 0.3rem;
   display: flex;
@@ -371,7 +371,7 @@ a { color: #b9c3d0; }
   width: 100%;
   background: transparent;
   border: 0;
-  border-radius: 8px;
+  border-radius: 12px;
   padding: 0.5rem 0.6rem;
   font-size: 0.9rem;
   font-family: inherit;
@@ -482,7 +482,7 @@ main {
   gap: 0.4rem;
   text-align: left;
   padding: 0.8rem 0.9rem;
-  border-radius: 12px;
+  border-radius: 16px;
   background: rgba(25, 29, 37, 0.82);
   border: 1px solid #262b35;
 }
@@ -526,7 +526,7 @@ main {
   background: #2b303a;
   color: #f3f6fc;
   padding: 0.65rem 0.95rem;
-  border-radius: 14px 14px 4px 14px;
+  border-radius: 18px 18px 5px 18px;
   font-size: 0.95rem;
   line-height: 1.5;
   white-space: pre-wrap;
@@ -570,7 +570,7 @@ main {
 .chat-composer {
   background: #262b35;
   border: 1px solid transparent;
-  border-radius: 20px;
+  border-radius: 24px;
   padding: 0.55rem 0.6rem 0.5rem 1rem;
   box-shadow: 0 4px 18px rgba(0, 0, 0, 0.32);
   transition: box-shadow 0.15s ease;
@@ -621,7 +621,7 @@ main {
 .composer-left input[type='datetime-local'] {
   font-size: 0.78rem;
   padding: 0.25rem 0.45rem;
-  border-radius: 8px;
+  border-radius: 12px;
 }
 
 .send-btn {
@@ -667,7 +667,7 @@ input, select, textarea, button {
   background: #1d2026;
   color: #e8e6e3;
   border: 1px solid #32363f;
-  border-radius: 6px;
+  border-radius: 10px;
   padding: 0.45rem 0.65rem;
   font: inherit;
   transition: border-color 0.15s ease, background 0.15s ease, box-shadow 0.15s ease, transform 0.15s ease;
@@ -699,7 +699,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-
 .card {
   background: #191c22;
   border: 1px solid #272b33;
-  border-radius: 10px;
+  border-radius: 14px;
   padding: 1rem;
   margin-top: 1rem;
   box-shadow: 0 1px 2px rgba(0, 0, 0, 0.22);
@@ -792,7 +792,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-
 .md-code {
   background: #232834;
   border: 1px solid #323949;
-  border-radius: 5px;
+  border-radius: 8px;
   padding: 0.1rem 0.38rem;
   font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
   font-size: 0.85em;
@@ -801,7 +801,7 @@ input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-
 .md-pre {
   background: #12141a;
   border: 1px solid #2a2e37;
-  border-radius: 8px;
+  border-radius: 12px;
   padding: 0.75rem 0.95rem;
   overflow-x: auto;
   margin: 0.75rem 0;
@@ -836,7 +836,7 @@ a.md-link[href*="meeting="] {
   font-size: 0.78em;
   padding: 0.02em 0.38em;
   border: 1px solid #2c313c;
-  border-radius: 5px;
+  border-radius: 8px;
   background: #1a1e26;
   color: #aab3c0;
   text-decoration: none;
@@ -860,7 +860,7 @@ a.md-link[href*="meeting="]:hover {
 }
 .md-table-wrap {
   border: 1px solid #2b303c;
-  border-radius: 8px;
+  border-radius: 12px;
   overflow-x: auto;
   margin: 0.75rem 0;
 }
@@ -923,7 +923,7 @@ a.md-link[href*="meeting="]:hover {
   align-items: center;
   gap: 0.4rem;
   padding: 0.22rem 0.55rem;
-  border-radius: 6px;
+  border-radius: 10px;
   background: transparent;
   border: 1px solid #262b35;
   color: #9aa4b4;
@@ -951,7 +951,7 @@ a.md-link[href*="meeting="]:hover {
   background: #24262c;
   border: 1px solid #3a3f49;
   color: #dfe3ea;
-  border-radius: 6px;
+  border-radius: 10px;
   padding: 0.75rem;
 }
 
@@ -992,7 +992,7 @@ tbody tr:hover { background: #181b21; }
 pre.doc-body {
   background: #14161a;
   border: 1px solid #2a2d33;
-  border-radius: 6px;
+  border-radius: 10px;
   padding: 0.85rem;
   white-space: pre-wrap;
   font-family: inherit;
@@ -1033,7 +1033,7 @@ pre.doc-body {
   width: 100%;
   background: #121418;
   border: 1px solid #2a2d33;
-  border-radius: 8px;
+  border-radius: 12px;
 }
 .graph-edge {
   stroke: #363d4a;
@@ -1113,7 +1113,7 @@ pre.doc-body {
   max-width: 400px;
   background: #191c22;
   border: 1px solid #272b33;
-  border-radius: 16px;
+  border-radius: 20px;
   padding: 2rem 1.75rem 1.5rem;
   box-shadow: 0 8px 32px rgba(0, 0, 0, 0.35);
   text-align: center;
@@ -1146,7 +1146,7 @@ pre.doc-body {
 }
 .login-form input {
   padding: 0.6rem 0.75rem;
-  border-radius: 8px;
+  border-radius: 12px;
   background: #14161a;
 }
 .login-error {
@@ -1155,7 +1155,7 @@ pre.doc-body {
 }
 .login-submit {
   padding: 0.6rem;
-  border-radius: 8px;
+  border-radius: 12px;
   margin-top: 0.15rem;
 }
 .demo-creds {
@@ -1181,7 +1181,7 @@ pre.doc-body {
   padding: 0.6rem 0.65rem;
   background: #14161a;
   border: 1px solid #2a2f3a;
-  border-radius: 9px;
+  border-radius: 13px;
   text-align: left;
 }
 .demo-cred:hover:not(:disabled) {
@@ -1219,7 +1219,7 @@ pre.doc-body {
   color: #b8bcc2;
   background: transparent;
   border: 0;
-  border-radius: 8px;
+  border-radius: 12px;
 }
 .logout-btn:hover:not(:disabled) {
   color: #f0f1f4;
