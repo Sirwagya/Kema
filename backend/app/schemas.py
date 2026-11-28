@@ -10,10 +10,18 @@ DocStatus = Literal["Draft", "Approved", "Unapproved", "Reference"]
 Visibility = Literal["Internal", "Restricted"]
 
 
+class ConversationTurn(BaseModel):
+    role: Literal["user", "assistant"]
+    content: str
+    cited_ids: list[str] = []
+
+
 class QueryRequest(BaseModel):
     question: str
     viewer_role: ViewerRole
     as_of: datetime | None = None  # defaults to now server-side; inclusive comparisons
+    thread_id: str | None = None
+    history: list[ConversationTurn] = []
 
     @field_validator("question")
     @classmethod
@@ -33,6 +41,7 @@ class Citation(BaseModel):
     author_id: str | None = None
     chair_id: str | None = None
     timestamp: datetime | None = None
+    url: str | None = None
 
 
 class QueryResponse(BaseModel):
@@ -43,6 +52,110 @@ class QueryResponse(BaseModel):
     guardrail_flag: bool = False
     context_injection_flag: bool = False
     latency_ms: int
+    thread_id: str | None = None
+    can_request_access: bool = False
+    access_request_id: str | None = None
+
+
+class AccessRequestCreateIn(BaseModel):
+    question: str
+    reason: str | None = None
+    thread_id: str | None = None
+
+    @field_validator("question")
+    @classmethod
+    def req_question_non_empty(cls, v: str) -> str:
+        cleaned = v.strip()
+        if not cleaned:
+            raise ValueError("question must not be empty")
+        return cleaned
+
+
+class AccessRequestEmployeeOut(BaseModel):
+    request_id: str
+    requester_role: ViewerRole
+    question: str
+    reason: str | None = None
+    status: Literal["Pending", "Approved", "Denied", "Revoked"]
+    approver_label: str
+    granted_doc_id: str | None = None
+    granted_doc_title: str | None = None
+    decision_note: str | None = None
+    created_at: datetime
+    decided_at: datetime | None = None
+
+
+class AccessRequestAdminOut(BaseModel):
+    request_id: str
+    requester_role: ViewerRole
+    question: str
+    reason: str | None = None
+    thread_id: str | None = None
+    target_doc_id: str | None = None
+    target_doc_title: str | None = None
+    target_project_id: str | None = None
+    target_project_name: str | None = None
+    approver_person_id: str | None = None
+    approver_name: str | None = None
+    status: Literal["Pending", "Approved", "Denied", "Revoked"]
+    decision_note: str | None = None
+    created_at: datetime
+    decided_at: datetime | None = None
+
+
+class AccessRequestDecisionIn(BaseModel):
+    action: Literal["approve", "deny", "revoke"]
+    doc_id: str | None = None
+    decision_note: str | None = None
+
+
+class AdminDocAccessOut(BaseModel):
+    doc_id: str
+    project_id: str | None = None
+    project_name: str | None = None
+    title: str | None = None
+    status: str | None = None
+    visibility: Visibility
+    author_id: str | None = None
+    author_name: str | None = None
+    granted_roles: list[ViewerRole] = []
+
+
+class AdminDocAccessUpdateIn(BaseModel):
+    visibility: Visibility | None = None
+    grant_roles: list[ViewerRole] | None = None
+
+
+class ChatThreadCreateIn(BaseModel):
+    title: str | None = None
+
+
+class ChatThreadSummaryOut(BaseModel):
+    thread_id: str
+    viewer_role: ViewerRole
+    title: str
+    message_count: int
+    created_at: datetime
+    updated_at: datetime
+
+
+class ChatMessageOut(BaseModel):
+    msg_id: int
+    thread_id: str
+    sender: Literal["user", "assistant"]
+    content: str
+    as_of: datetime | None = None
+    refused: bool = False
+    citations: list[Citation] = []
+    superseded_note: str | None = None
+    guardrail_flag: bool = False
+    context_injection_flag: bool = False
+    latency_ms: int | None = None
+    created_at: datetime
+
+
+class ChatThreadDetailOut(ChatThreadSummaryOut):
+    messages: list[ChatMessageOut] = []
 
 
 class PracticeQueryOut(BaseModel):
@@ -78,19 +191,6 @@ class ProjectOut(BaseModel):
     project_id: str
     project: str | None
     doc_count: int
-
-
-class ProjectCreateIn(BaseModel):
-    project: str
-    project_id: str | None = None
-
-    @field_validator("project")
-    @classmethod
-    def project_non_empty(cls, v: str) -> str:
-        cleaned = v.strip()
-        if not cleaned:
-            raise ValueError("project name must not be empty")
-        return cleaned
 
 
 class DocumentOut(BaseModel):
@@ -143,37 +243,6 @@ class TaskOut(BaseModel):
     visibility: str | None
 
 
-class TaskCreateIn(BaseModel):
-    project_id: str
-    title: str
-    status: str = "Open"
-    owner_id: str | None = None
-    due_date: date | None = None
-    source_doc: str | None = None
-    visibility: Visibility = "Internal"
-    task_id: str | None = None
-
-
-class MessageOut(BaseModel):
-    message_id: str
-    project_id: str | None
-    timestamp: datetime
-    author_id: str | None
-    channel: str | None
-    visibility: str | None
-    body: str | None
-
-
-class MessageCreateIn(BaseModel):
-    project_id: str
-    body: str
-    channel: Literal["chat", "email", "ticket comment"] = "chat"
-    visibility: Visibility = "Internal"
-    author_id: str | None = None
-    timestamp: datetime | None = None
-    message_id: str | None = None
-
-
 class MeetingOut(BaseModel):
     meeting_id: str
     project_id: str | None
@@ -181,15 +250,6 @@ class MeetingOut(BaseModel):
     chair_id: str | None
     visibility: str | None
     transcript_excerpt: str | None
-
-
-class MeetingCreateIn(BaseModel):
-    project_id: str
-    transcript_excerpt: str
-    visibility: Visibility = "Internal"
-    chair_id: str | None = None
-    timestamp: datetime | None = None
-    meeting_id: str | None = None
 
 
 class DocumentDetailOut(DocumentOut):

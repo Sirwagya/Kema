@@ -3,6 +3,7 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.config import get_settings
 from app.routers import (
+    access_requests,
     admin,
     documents,
     eval,
@@ -10,12 +11,11 @@ from app.routers import (
     health,
     ingest,
     meetings,
-    messages,
     people,
     practice_queries,
     projects,
     query,
-    tasks,
+    threads,
 )
 
 app = FastAPI(title="Kema", description="Cited, as-of, RBAC-aware answers over the PS01 corpus")
@@ -31,11 +31,11 @@ app.add_middleware(
 for router in (
     health.router,
     query.router,
+    threads.router,
+    access_requests.router,
     documents.router,
     projects.router,
     meetings.router,
-    tasks.router,
-    messages.router,
     people.router,
     practice_queries.router,
     eval.router,
