@@ -283,6 +283,7 @@ a { color: #b9c3d0; }
   display: flex;
   align-items: center;
   justify-content: flex-end;
+  gap: 0.5rem;
   height: 3.25rem;
   padding: 0 1.75rem;
   flex: none;
@@ -1310,3 +1311,11 @@ tr:hover .row-edit, .row-edit:focus-within { opacity: 1; }
 .md-pre-wrap:hover .md-copy, .md-copy:focus-visible { opacity: 1; }
 .error-retry { display: flex; align-items: center; gap: 0.75rem; margin: 0 0 0.5rem; }
 .error-retry button { padding: 0.2rem 0.8rem; font-size: 0.8rem; }
+
+/* Chat search + shortcut hint */
+.thread-search { position: relative; display: flex; align-items: center; margin: 0.15rem 0.1rem 0.6rem; }
+.thread-search svg { position: absolute; left: 0.7rem; width: 14px; height: 14px; color: #707786; pointer-events: none; }
+.thread-search input { width: 100%; background: #1a1e26; border-color: transparent; border-radius: 14px; padding: 0.45rem 3.2rem 0.45rem 2rem; font-size: 0.85rem; }
+.thread-search input::-webkit-search-cancel-button { display: none; }
+.thread-search kbd { position: absolute; right: 0.6rem; font: inherit; font-size: 0.68rem; color: #707786; pointer-events: none; }
+.thread-search input:focus + kbd { opacity: 0; }

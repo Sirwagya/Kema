@@ -146,8 +146,8 @@ export const api = {
     return res.json() as Promise<Answer>
   },
 
-  threads: (viewerRole: ViewerRole) =>
-    get<ChatThreadSummary[]>('/api/threads', {}, viewerRole),
+  threads: (viewerRole: ViewerRole, q?: string) =>
+    get<ChatThreadSummary[]>('/api/threads', { q }, viewerRole),
 
   createThread: async (viewerRole: ViewerRole, title?: string): Promise<ChatThreadSummary> => {
     const res = await fetch(`${API_BASE}/api/threads`, {
