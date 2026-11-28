@@ -9,7 +9,7 @@ from datetime import datetime
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-# $1 = viewer_role, $2 = project_id, $3 = as_of (inclusive)
+# :viewer_role, :project_id, :as_of (inclusive)
 CURRENT_APPROVED_SQL = text("""
 WITH allowed AS (
     SELECT unnest(allowed_visibility) AS vis
@@ -47,3 +47,46 @@ def allowed_visibility(db: Session, viewer_role: str) -> list[str]:
         {"r": viewer_role},
     ).scalar()
     return list(row) if row else []
+
+
+def has_any_visible_records(
+    db: Session, viewer_role: str, project_id: str, as_of: datetime
+) -> bool:
+    """True if this viewer_role can see at least one doc or meeting for the project as of the clock."""
+    vis = allowed_visibility(db, viewer_role)
+    if not vis:
+        return False
+    found = db.execute(
+        text("""
+            SELECT 1 FROM documents
+            WHERE project_id = :pid AND visibility = ANY(:vis) AND timestamp <= :as_of
+            UNION ALL
+            SELECT 1 FROM meetings
+            WHERE project_id = :pid AND visibility = ANY(:vis) AND timestamp <= :as_of
+            LIMIT 1
+        """),
+        {"pid": project_id, "vis": vis, "as_of": as_of},
+    ).first()
+    return found is not None
+
+
+def later_superseding_doc(
+    db: Session, viewer_role: str, doc_id: str, as_of: datetime
+) -> dict | None:
+    """Return the earliest visible Approved successor created after as_of, if any."""
+    vis = allowed_visibility(db, viewer_role)
+    if not vis:
+        return None
+    row = db.execute(
+        text("""
+            SELECT d.* FROM documents d
+            WHERE d.supersedes_doc = :doc_id
+              AND d.status = 'Approved'
+              AND d.visibility = ANY(:vis)
+              AND d.timestamp > :as_of
+            ORDER BY d.timestamp ASC
+            LIMIT 1
+        """),
+        {"doc_id": doc_id, "vis": vis, "as_of": as_of},
+    ).mappings().first()
+    return dict(row) if row else None
