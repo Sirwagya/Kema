@@ -34,6 +34,14 @@ export function AskScreen() {
   const [showDatePicker, setShowDatePicker] = useState(false)
 
   const streamEndRef = useRef<HTMLDivElement | null>(null)
+  const textareaRef = useRef<HTMLTextAreaElement | null>(null)
+
+  const autoResize = () => {
+    const el = textareaRef.current
+    if (!el) return
+    el.style.height = 'auto'
+    el.style.height = `${Math.min(el.scrollHeight, 180)}px`
+  }
   // Turns that already existed when a thread finished loading render without
   // entrance animation; only new exchanges animate in.
   const baselineRef = useRef(0)
@@ -61,6 +69,7 @@ export function AskScreen() {
     if (!trimmed || loading) return
 
     setQuestion('')
+    requestAnimationFrame(autoResize)
     setPendingQuestion(trimmed)
     setLoading(true)
     setSlowSearch(false)
@@ -174,11 +183,15 @@ export function AskScreen() {
         {error && <p className="error" style={{ margin: '0 0 0.5rem' }}>{error}</p>}
         <div className="chat-composer">
           <textarea
-            rows={2}
+            ref={textareaRef}
+            rows={1}
             value={question}
-            onChange={(e) => setQuestion(e.target.value)}
+            onChange={(e) => {
+              setQuestion(e.target.value)
+              autoResize()
+            }}
             onKeyDown={handleKeyDown}
-            placeholder="Message Kema… (Enter to send, Shift+Enter for new line)"
+            placeholder="Message Kema…"
             disabled={loading}
           />
           <div className="composer-bar">
@@ -186,9 +199,10 @@ export function AskScreen() {
               <button
                 type="button"
                 className="date-toggle-btn"
+                title="Answer as of a past date"
                 onClick={() => setShowDatePicker((v) => !v)}
               >
-                As-of: {asOf ? asOf.slice(0, 10) : 'Latest'}
+                {asOf ? `As of ${asOf.slice(0, 10)}` : 'As of: Latest'}
               </button>
               {showDatePicker && (
                 <>
@@ -198,7 +212,7 @@ export function AskScreen() {
                     onChange={(e) => setAsOf(e.target.value)}
                   />
                   {asOf && (
-                    <button type="button" onClick={() => setAsOf('')}>
+                    <button type="button" className="date-toggle-btn" onClick={() => setAsOf('')}>
                       Reset
                     </button>
                   )}
@@ -207,11 +221,20 @@ export function AskScreen() {
             </div>
             <button
               type="button"
-              className="primary"
+              className="send-btn"
+              aria-label="Send message"
               onClick={() => void sendMessage(question)}
               disabled={loading || !question.trim()}
             >
-              {loading ? 'Sending…' : 'Send'}
+              <svg viewBox="0 0 16 16" fill="none" aria-hidden="true">
+                <path
+                  d="M8 13V3M8 3L3.5 7.5M8 3l4.5 4.5"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+              </svg>
             </button>
           </div>
         </div>
