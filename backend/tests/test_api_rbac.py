@@ -157,3 +157,13 @@ def test_document_edit_is_manager_only_and_rechunks():
         with SessionLocal() as db:
             db.execute(text("DELETE FROM document_audit WHERE doc_id = :d"), {"d": doc_id})
             db.commit()
+
+
+def test_admin_analytics_manager_only():
+    for role in ("External", "Staff"):
+        assert client.get("/api/admin/analytics", headers={"X-Viewer-Role": role}).status_code == 403
+    r = client.get("/api/admin/analytics", headers={"X-Viewer-Role": "Manager"})
+    assert r.status_code == 200
+    body = r.json()
+    assert body["total_queries"] >= body["last_24h"] >= 0
+    assert 0 <= body["refusal_rate"] <= 1
