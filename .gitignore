@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+
+# Node
+node_modules/
+frontend/dist/
+
+# Env & secrets
+.env
+.env.local
+
+# OS / editor
+.DS_Store
+
+# Extracted PDF text (working copies)
+*.txt

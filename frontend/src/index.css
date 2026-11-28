@@ -1,0 +1,33 @@
+:root {
+  font-family: system-ui, sans-serif;
+  color-scheme: dark;
+  background: #14161a;
+  color: #e8e6e3;
+}
+
+body { margin: 0; }
+main { max-width: 960px; margin: 0 auto; padding: 1.5rem; }
+
+header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0.75rem 1.5rem;
+  border-bottom: 1px solid #2a2d33;
+}
+header nav { display: flex; gap: 1rem; }
+header a { color: #9aa0a8; text-decoration: none; }
+header a.active { color: #e8e6e3; }
+
+.pill {
+  display: inline-block;
+  padding: 0.1rem 0.5rem;
+  border-radius: 999px;
+  font-size: 0.75rem;
+}
+.pill-Approved { background: #1d3a26; color: #7fd39a; }
+.pill-Draft { background: #2a2d33; color: #9aa0a8; }
+.pill-Unapproved { background: #3d3319; color: #e0b45c; }
+.pill-Reference { background: #1a2c44; color: #6fa8dc; }
+.pill-Internal { background: #22262c; color: #b8bcc2; }
+.pill-Restricted { background: #2d1f40; color: #b78fe0; }

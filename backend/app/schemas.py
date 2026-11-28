@@ -1,0 +1,78 @@
+"""API schemas (architecture plan section 3: TypeScript models, mirrored here)."""
+
+from datetime import datetime
+from typing import Literal
+
+from pydantic import BaseModel
+
+ViewerRole = Literal["External", "Staff", "Manager"]
+DocStatus = Literal["Draft", "Approved", "Unapproved", "Reference"]
+Visibility = Literal["Internal", "Restricted"]
+
+
+class QueryRequest(BaseModel):
+    question: str
+    viewer_role: ViewerRole
+    as_of: datetime | None = None  # defaults to now server-side; inclusive comparisons
+
+
+class Citation(BaseModel):
+    id: str
+    kind: Literal["document", "meeting"]
+    title: str
+    status: DocStatus | None = None
+    visibility: Visibility
+    author_id: str | None = None
+    chair_id: str | None = None
+    timestamp: datetime | None = None
+
+
+class QueryResponse(BaseModel):
+    refused: bool
+    answer: str
+    citations: list[Citation]
+    superseded_note: str | None = None
+    guardrail_flag: bool = False
+    latency_ms: int
+
+
+class PracticeQueryOut(BaseModel):
+    query_id: str
+    project_id: str | None
+    viewer_role: ViewerRole
+    question: str
+    as_of: datetime
+
+
+class EvalResultOut(BaseModel):
+    query_id: str
+    expected: Literal["ANSWER", "REFUSE"]
+    passed: bool
+    got: QueryResponse
+    notes: str
+
+
+class EvalReportOut(BaseModel):
+    run_id: int
+    ran_at: datetime
+    results: list[EvalResultOut]
+    passed_count: int
+    total: int
+
+
+class DocumentOut(BaseModel):
+    doc_id: str
+    project_id: str | None
+    title: str | None
+    status: str | None
+    timestamp: datetime
+    author_id: str | None
+    visibility: str | None
+    supersedes_doc: str | None
+    body: str | None
+
+
+class HealthOut(BaseModel):
+    status: str
+    row_counts: dict[str, int]
+    embedding_coverage: float
