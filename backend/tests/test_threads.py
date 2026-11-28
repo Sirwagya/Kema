@@ -127,3 +127,20 @@ def test_threads_enforce_strict_role_isolation_across_roles():
     finally:
         if mgr_tid:
             client.delete(f"/api/threads/{mgr_tid}", params={"viewer_role": "Manager"})
+
+
+def test_thread_search_is_role_scoped():
+    from fastapi.testclient import TestClient
+    from app.main import app
+
+    c = TestClient(app)
+    t = c.post("/api/threads", json={"title": "zzsearchprobe"}, headers={"X-Viewer-Role": "Staff"}).json()
+    try:
+        hit = c.get("/api/threads", params={"q": "zzsearchprobe"}, headers={"X-Viewer-Role": "Staff"}).json()
+        assert [x["thread_id"] for x in hit] == [t["thread_id"]]
+        other = c.get("/api/threads", params={"q": "zzsearchprobe"}, headers={"X-Viewer-Role": "Manager"}).json()
+        assert other == []
+        wild = c.get("/api/threads", params={"q": "%"}, headers={"X-Viewer-Role": "Staff"}).json()
+        assert all("%" in x["title"] for x in wild)
+    finally:
+        c.delete(f"/api/threads/{t['thread_id']}", headers={"X-Viewer-Role": "Staff"})
