@@ -42,7 +42,6 @@ a { color: #b9c3d0; }
 
 .sidebar-top {
   padding: 0.9rem 0.85rem 0.65rem;
-  border-bottom: 1px solid #1d212a;
 }
 
 .brand-row {
@@ -148,8 +147,10 @@ a { color: #b9c3d0; }
 .thread-row:hover {
   background: #181c24;
 }
+.thread-row { position: relative; }
 .thread-row.active {
-  background: #232833;
+  background: #262b35;
+  box-shadow: inset 3px 0 0 #9aa4b5;
 }
 
 .thread-btn {
@@ -173,16 +174,21 @@ a { color: #b9c3d0; }
   border-color: transparent;
 }
 
-.thread-delete {
+.thread-pin, .thread-delete {
   background: transparent;
   border: 0;
   color: #727988;
-  padding: 0.2rem 0.45rem;
-  font-size: 0.95rem;
+  padding: 0.25rem 0.3rem;
   line-height: 1;
+  display: inline-flex;
   opacity: 0;
   transition: opacity 0.15s ease, color 0.15s ease;
 }
+.thread-pin svg, .thread-delete svg { width: 14px; height: 14px; }
+.thread-pin:hover { color: #e8eaef; border-color: transparent; }
+.thread-pin.pinned { opacity: 1; color: #c9d1dd; }
+.thread-row:hover .thread-pin, .thread-row:hover .thread-delete,
+.thread-row:focus-within .thread-pin, .thread-row:focus-within .thread-delete { opacity: 1; }
 .thread-row:hover .thread-delete {
   opacity: 1;
 }
@@ -193,8 +199,8 @@ a { color: #b9c3d0; }
 
 .account-dock {
   padding: 0.75rem 0.85rem 0.9rem;
-  border-top: 1px solid #20242e;
-  background: #0e1015;
+  border-top: 0;
+  background: transparent;
 }
 
 .account-card {
@@ -1208,13 +1214,13 @@ pre.doc-body {
   padding: 0.45rem;
   font-size: 0.85rem;
   color: #b8bcc2;
-  background: #191d25;
-  border: 1px solid #2c313d;
+  background: transparent;
+  border: 0;
   border-radius: 8px;
 }
 .logout-btn:hover:not(:disabled) {
   color: #f0f1f4;
-  border-color: #5b6472;
+  background: #1a1e26;
 }
 .md-img-blocked {
   color: #7d8594;
