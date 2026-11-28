@@ -243,3 +243,15 @@ INSERT INTO app_users (username, password_hash, display_name, role) VALUES
     ('staff',    'pbkdf2$100000$b2c3d4e5f6071829$38a03890e5d1326f4bdf4e8b413e4a6caffca680c171c74716e1c6fc735051e4', 'Rahul Verma', 'Staff'),
     ('external', 'pbkdf2$100000$c3d4e5f60718293a$c5d231a5613d3a3b905aaf6cfb9491a72c5d3e6ac3198ab868fcb6e3fcfcdaab', 'Priya Nair', 'External')
 ON CONFLICT (username) DO NOTHING;
+
+-- Manager edits to documents: who changed what (before/after). Body edits keep
+-- only lengths, so the log stays small and never copies Restricted text.
+CREATE TABLE IF NOT EXISTS document_audit (
+    audit_id bigserial PRIMARY KEY,
+    doc_id text NOT NULL,
+    actor text NOT NULL,
+    actor_role text NOT NULL,
+    changes jsonb NOT NULL,
+    created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS idx_document_audit_doc ON document_audit (doc_id, audit_id DESC);

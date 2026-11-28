@@ -144,6 +144,15 @@ class DocumentUpdate(BaseModel):
     visibility: Visibility | None = None
 
 
+class DocumentAuditOut(BaseModel):
+    audit_id: int
+    doc_id: str
+    actor: str
+    actor_role: str
+    changes: dict
+    created_at: datetime
+
+
 class PersonOut(BaseModel):
     person_id: str
     name: str | None

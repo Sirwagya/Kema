@@ -1,14 +1,17 @@
 from datetime import datetime
 
-from fastapi import APIRouter, Depends, HTTPException, Query
+import json
+
+from fastapi import APIRouter, Depends, Header, HTTPException, Query
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.core.cache import cache
-from app.db.session import get_db, require_manager, resolve_viewer_role
+from app.db.session import current_actor, get_db, require_manager, resolve_viewer_role
 from app.models import Chunk, Document
 from app.schemas import (
     DocStatus,
+    DocumentAuditOut,
     DocumentDetailOut,
     DocumentOut,
     DocumentUpdate,
@@ -162,6 +165,7 @@ def update_document(
     doc_id: str,
     patch: DocumentUpdate,
     manager: ViewerRole = Depends(require_manager),
+    authorization: str | None = Header(default=None),
     db: Session = Depends(get_db),
 ) -> DocumentDetailOut:
     """Manager-only edit of title, body, status and visibility (access).
@@ -178,8 +182,22 @@ def update_document(
         raise HTTPException(status_code=404, detail="not found")
     if not changes:
         raise HTTPException(status_code=422, detail="no changes supplied")
+    audit: dict[str, dict] = {}
     for field, value in changes.items():
-        setattr(doc, field, value.strip() if field == "title" else value)
+        new = value.strip() if field == "title" else value
+        old = getattr(doc, field)
+        if new == old:
+            continue
+        if field == "body":
+            audit[field] = {"from_chars": len(old or ""), "to_chars": len(new or "")}
+        else:
+            audit[field] = {"from": old, "to": new}
+        setattr(doc, field, new)
+    if audit:
+        db.execute(
+            text("INSERT INTO document_audit (doc_id, actor, actor_role, changes) VALUES (:d, :a, :r, CAST(:c AS jsonb))"),
+            {"d": doc_id, "a": current_actor(authorization), "r": manager, "c": json.dumps(audit)},
+        )
 
     db.query(Chunk).filter(Chunk.source_table == "documents", Chunk.source_id == doc_id).delete()
     parts = chunk_body(doc.body or "")
@@ -199,3 +217,15 @@ def update_document(
     db.commit()
     cache.clear()
     return get_document(doc_id, manager, db)
+
+
+@router.get("/documents/{doc_id}/audit", response_model=list[DocumentAuditOut])
+def document_audit(
+    doc_id: str,
+    _manager: ViewerRole = Depends(require_manager),
+    db: Session = Depends(get_db),
+) -> list[DocumentAuditOut]:
+    rows = db.execute(
+        text("SELECT * FROM document_audit WHERE doc_id = :d ORDER BY audit_id DESC LIMIT 50"), {"d": doc_id}
+    ).mappings()
+    return [DocumentAuditOut(**dict(r)) for r in rows]

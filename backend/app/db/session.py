@@ -65,3 +65,18 @@ def require_manager(
     if role != "Manager":
         raise HTTPException(status_code=403, detail="Manager role required")
     return role
+
+
+def current_actor(authorization: str | None) -> str:
+    """Username behind a session token, for audit trails ('manager-header' when
+    the role came from a header only, e.g. in tests)."""
+    token = (authorization or "").removeprefix("Bearer ").strip()
+    if token:
+        with SessionLocal() as db:
+            name = db.execute(
+                text("SELECT username FROM auth_sessions WHERE token = :t AND expires_at > now()"),
+                {"t": token},
+            ).scalar()
+        if name:
+            return str(name)
+    return "manager-header"
