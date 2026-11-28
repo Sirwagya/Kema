@@ -164,6 +164,11 @@ export function AskScreen() {
                   <AnswerCard
                     answer={messageToAnswer(m)}
                     askedRole={viewerRole}
+                    onRegenerate={
+                      idx === messages.length - 1 && !loading && messages[idx - 1]?.sender === 'user'
+                        ? () => void sendMessage(messages[idx - 1].content)
+                        : undefined
+                    }
                   />
                 </AnimatedTurn>
               )
@@ -187,7 +192,14 @@ export function AskScreen() {
       </div>
 
       <div className="chat-composer-wrap">
-        {error && <p className="error" style={{ margin: '0 0 0.5rem' }}>{error}</p>}
+        {error && (
+          <p className="error error-retry" role="alert">
+            <span>Could not get an answer. Check the connection and try again.</span>
+            <button type="button" onClick={() => void sendMessage(question)} disabled={loading || !question.trim()}>
+              Retry
+            </button>
+          </p>
+        )}
         <BorderBeam size="line" colorVariant="mono" staticColors duration={4.5} borderRadius={20} strength={0.7}>
         <div className="chat-composer">
           <div className="composer-bar">

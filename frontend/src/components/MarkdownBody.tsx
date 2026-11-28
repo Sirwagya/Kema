@@ -1,3 +1,4 @@
+import { useRef, useState, type ReactNode } from 'react'
 import ReactMarkdown, { type Components } from 'react-markdown'
 import { Link } from 'react-router-dom'
 import remarkGfm from 'remark-gfm'
@@ -76,7 +77,7 @@ const components: Components = {
   ol: ({ children }) => <ol className="md-list">{children}</ol>,
   blockquote: ({ children }) => <blockquote className="md-quote">{children}</blockquote>,
   hr: () => <hr className="md-hr" />,
-  pre: ({ children }) => <pre className="md-pre">{children}</pre>,
+  pre: ({ children }) => <CodeBlock>{children}</CodeBlock>,
   code: ({ children }) => <code className="md-code">{children}</code>,
   // Greshake et al. (arXiv:2302.12173): a remote image in model output is a
   // silent data-exfiltration channel (the browser fetches it automatically).
@@ -87,6 +88,26 @@ const components: Components = {
       <table className="md-table">{children}</table>
     </div>
   ),
+}
+
+function CodeBlock({ children }: { children?: ReactNode }) {
+  const ref = useRef<HTMLPreElement>(null)
+  const [copied, setCopied] = useState(false)
+  const copy = () => {
+    const text = ref.current?.innerText ?? ''
+    void navigator.clipboard?.writeText(text).then(() => {
+      setCopied(true)
+      window.setTimeout(() => setCopied(false), 1600)
+    })
+  }
+  return (
+    <div className="md-pre-wrap">
+      <button type="button" className="md-copy" onClick={copy} aria-label="Copy code">
+        {copied ? 'Copied' : 'Copy'}
+      </button>
+      <pre className="md-pre" ref={ref}>{children}</pre>
+    </div>
+  )
 }
 
 export function MarkdownBody({ content }: Props) {
