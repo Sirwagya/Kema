@@ -3,7 +3,7 @@
 import json
 from uuid import uuid4
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
@@ -33,9 +33,16 @@ def _parse_citations(raw: object) -> list[Citation]:
 
 @router.get("", response_model=list[ChatThreadSummaryOut])
 def list_threads(
+    q: str | None = Query(default=None, max_length=200),
     viewer_role: ViewerRole = Depends(resolve_viewer_role),
     db: Session = Depends(get_db),
 ) -> list[ChatThreadSummaryOut]:
+    # Optional search over thread titles and message text. Still scoped to the
+    # caller's role, so it cannot surface another role's conversations.
+    pattern = None
+    if q and q.strip():
+        escaped = q.strip().replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+        pattern = f"%{escaped}%"
     rows = db.execute(
         text("""
             SELECT t.thread_id, t.viewer_role, t.title, t.created_at, t.updated_at,
@@ -43,10 +50,14 @@ def list_threads(
             FROM chat_threads t
             LEFT JOIN chat_messages m ON m.thread_id = t.thread_id
             WHERE t.viewer_role = :role
+              AND (CAST(:pat AS text) IS NULL
+                   OR t.title ILIKE :pat
+                   OR EXISTS (SELECT 1 FROM chat_messages x
+                              WHERE x.thread_id = t.thread_id AND x.content ILIKE :pat))
             GROUP BY t.thread_id, t.viewer_role, t.title, t.created_at, t.updated_at
             ORDER BY t.updated_at DESC, t.thread_id DESC
         """),
-        {"role": viewer_role},
+        {"role": viewer_role, "pat": pattern},
     ).mappings()
     return [ChatThreadSummaryOut(**dict(r)) for r in rows]
 
