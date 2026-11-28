@@ -6,6 +6,7 @@ import { ChatProvider } from './context/ChatContext'
 import { api } from './api/client'
 import { AppSidebar } from './components/AppSidebar'
 import { NewChatButton } from './components/NewChatButton'
+import { ExportChatButton } from './components/ExportChatButton'
 import { Velaris } from './components/Velaris'
 import { LoginScreen } from './screens/LoginScreen'
 import { AskScreen } from './screens/AskScreen'
@@ -37,6 +38,7 @@ function AppShell() {
       <AppSidebar />
       <div className="app-main">
         <header className="topbar">
+          <ExportChatButton />
           <NewChatButton />
         </header>
         <main>

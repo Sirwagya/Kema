@@ -1,10 +1,10 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { api } from '../api/client'
 import { useChat } from '../context/ChatContext'
 import { useRole } from '../context/RoleContext'
 import { ModeSwitcher } from './ModeSwitcher'
-import type { ViewerRole } from '../types'
+import type { ChatThreadSummary, ViewerRole } from '../types'
 
 const ROLE_DESCRIPTIONS: Record<ViewerRole, string> = {
   Manager: 'Full & Restricted access',
@@ -14,7 +14,11 @@ const ROLE_DESCRIPTIONS: Record<ViewerRole, string> = {
 
 export function AppSidebar() {
   const { session, viewerRole, signOut } = useRole()
-  const { threads, activeThreadId, selectThread, removeThread } = useChat()
+  const { threads: allThreads, activeThreadId, selectThread, removeThread, startNewChat } = useChat()
+  const [search, setSearch] = useState('')
+  const [found, setFound] = useState<ChatThreadSummary[] | null>(null)
+  const searchRef = useRef<HTMLInputElement>(null)
+  const threads = search.trim() && found ? found : allThreads
   const navigate = useNavigate()
   const location = useLocation()
 
@@ -41,6 +45,45 @@ export function AppSidebar() {
     ...threads.filter((t) => !pinned.includes(t.thread_id)),
   ]
 
+  // Debounced server search over titles and message text (scoped to this role).
+  useEffect(() => {
+    const q = search.trim()
+    if (!q) {
+      setFound(null)
+      return
+    }
+    const id = window.setTimeout(() => {
+      api.threads(viewerRole, q).then(setFound).catch(() => setFound([]))
+    }, 220)
+    return () => window.clearTimeout(id)
+  }, [search, viewerRole, allThreads.length])
+
+  // Keyboard shortcuts: Ctrl/Cmd+K search chats, Ctrl/Cmd+Shift+O new chat, "/" focus the composer.
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const mod = e.metaKey || e.ctrlKey
+      const target = e.target as HTMLElement | null
+      const typing = !!target && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable)
+      if (mod && e.key.toLowerCase() === 'k') {
+        e.preventDefault()
+        searchRef.current?.focus()
+        searchRef.current?.select()
+      } else if (mod && e.shiftKey && e.key.toLowerCase() === 'o') {
+        e.preventDefault()
+        startNewChat()
+        if (location.pathname !== '/') navigate('/')
+      } else if (e.key === '/' && !typing && !mod) {
+        const ta = document.querySelector<HTMLTextAreaElement>('.chat-composer textarea')
+        if (ta) {
+          e.preventDefault()
+          ta.focus()
+        }
+      }
+    }
+    document.addEventListener('keydown', onKey)
+    return () => document.removeEventListener('keydown', onKey)
+  }, [startNewChat, navigate, location.pathname])
+
   const handleSelectThread = (threadId: string) => {
     void selectThread(threadId)
     if (location.pathname !== '/') {
@@ -60,8 +103,26 @@ export function AppSidebar() {
 
       <div className="sidebar-threads">
         <div className="sidebar-section-label">Chat history</div>
+        <div className="thread-search">
+          <svg viewBox="0 0 16 16" fill="none" aria-hidden="true"><circle cx="7" cy="7" r="4.5" stroke="currentColor" strokeWidth="1.4" /><path d="M10.5 10.5L14 14" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" /></svg>
+          <input
+            ref={searchRef}
+            type="search"
+            value={search}
+            placeholder="Search chats"
+            aria-label="Search chats"
+            onChange={(e) => setSearch(e.target.value)}
+            onKeyDown={(e) => {
+              if (e.key === 'Escape') {
+                setSearch('')
+                searchRef.current?.blur()
+              }
+            }}
+          />
+          <kbd>{navigator.platform.includes('Mac') ? '⌘K' : 'Ctrl K'}</kbd>
+        </div>
         {threads.length === 0 ? (
-          <p className="threads-empty">No chats yet</p>
+          <p className="threads-empty">{search.trim() ? 'No chats match' : 'No chats yet'}</p>
         ) : (
           <ul className="thread-list">
             {orderedThreads.map((t) => {
