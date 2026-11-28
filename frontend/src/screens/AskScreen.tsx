@@ -5,7 +5,6 @@ import { useRole } from '../context/RoleContext'
 import { AnswerCard } from '../components/AnswerCard'
 import { AnimatedTurn } from '../components/AnimatedTurn'
 import { Globe } from '../components/Globe'
-import { PracticeQueryChips } from '../components/PracticeQueryChips'
 import type { Answer, ChatMessage, PracticeQuery, ViewerRole } from '../types'
 
 function messageToAnswer(m: ChatMessage): Answer {
@@ -22,7 +21,7 @@ function messageToAnswer(m: ChatMessage): Answer {
 }
 
 export function AskScreen() {
-  const { viewerRole, asOf, setAsOf } = useRole()
+  const { session, viewerRole, asOf, setAsOf } = useRole()
   const { activeThreadId, messages, loadingThread, appendExchange } = useChat()
 
   const [question, setQuestion] = useState('')
@@ -109,6 +108,10 @@ export function AskScreen() {
 
   const isEmpty = messages.length === 0 && !pendingQuestion && !loadingThread
 
+  const hour = new Date().getHours()
+  const daypart = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening'
+  const firstName = session?.display_name?.split(' ')[0] ?? 'there'
+
   return (
     <div className="chat-layout">
       <div className="chat-stream">
@@ -119,15 +122,26 @@ export function AskScreen() {
         ) : isEmpty ? (
           <div className="chat-empty">
             <div className="ask-hero">
-              <Globe size={250} />
+              <Globe size={190} />
             </div>
-            <h1>Ask Kema</h1>
-            <p className="muted">
-              Ask about approved project decisions, policies, tasks, or follow up continuously within a thread.
-            </p>
+            <h1 className="ask-greeting">
+              {daypart}, {firstName}.
+            </h1>
+            <p className="ask-sub">Can I help you with anything?</p>
             {queries.length > 0 && (
-              <div className="chat-suggestions">
-                <PracticeQueryChips queries={queries.slice(0, 5)} onPick={pick} disabled={loading} />
+              <div className="ask-cards">
+                {queries.slice(0, 4).map((q) => (
+                  <button
+                    key={q.query_id}
+                    type="button"
+                    className="ask-card"
+                    disabled={loading}
+                    onClick={() => pick(q)}
+                  >
+                    <span className="ask-card-title">{q.question}</span>
+                    <span className="ask-card-sub">{q.project_id ?? 'All projects'}</span>
+                  </button>
+                ))}
               </div>
             )}
           </div>
