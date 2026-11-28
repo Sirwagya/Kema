@@ -5,7 +5,7 @@ import { RoleProvider, useRole } from './context/RoleContext'
 import { ChatProvider } from './context/ChatContext'
 import { api } from './api/client'
 import { AppSidebar } from './components/AppSidebar'
-import { ModeSwitcher } from './components/ModeSwitcher'
+import { NewChatButton } from './components/NewChatButton'
 import { Velaris } from './components/Velaris'
 import { LoginScreen } from './screens/LoginScreen'
 import { AskScreen } from './screens/AskScreen'
@@ -37,7 +37,7 @@ function AppShell() {
       <AppSidebar />
       <div className="app-main">
         <header className="topbar">
-          <ModeSwitcher />
+          <NewChatButton />
         </header>
         <main>
           <Routes>

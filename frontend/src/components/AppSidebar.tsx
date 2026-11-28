@@ -2,6 +2,7 @@ import { NavLink, useLocation, useNavigate } from 'react-router-dom'
 import { api } from '../api/client'
 import { useChat } from '../context/ChatContext'
 import { useRole } from '../context/RoleContext'
+import { ModeSwitcher } from './ModeSwitcher'
 import type { ViewerRole } from '../types'
 
 const ROLE_DESCRIPTIONS: Record<ViewerRole, string> = {
@@ -12,19 +13,12 @@ const ROLE_DESCRIPTIONS: Record<ViewerRole, string> = {
 
 export function AppSidebar() {
   const { session, viewerRole, signOut } = useRole()
-  const { threads, activeThreadId, startNewChat, selectThread, removeThread } = useChat()
+  const { threads, activeThreadId, selectThread, removeThread } = useChat()
   const navigate = useNavigate()
   const location = useLocation()
 
   const handleLogout = () => {
     void api.logout().finally(signOut)
-  }
-
-  const handleNewChat = () => {
-    startNewChat()
-    if (location.pathname !== '/') {
-      navigate('/')
-    }
   }
 
   const handleSelectThread = (threadId: string) => {
@@ -41,9 +35,7 @@ export function AppSidebar() {
           <span className="brand-mark">K</span>
           <span className="brand-name">Kema</span>
         </div>
-        <button type="button" className="new-chat-btn" onClick={handleNewChat}>
-          + New chat
-        </button>
+        <ModeSwitcher />
       </div>
 
       <div className="sidebar-section">
