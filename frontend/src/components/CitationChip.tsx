@@ -8,7 +8,7 @@ import { StatusPill, VisibilityPill } from './Pills'
 export function CitationChip({ citation }: { citation: Citation }) {
   const to = citation.url || (citation.kind === 'document' ? `/documents/${citation.id}` : `/library?meeting=${citation.id}`)
   return (
-    <Link to={to} className="citation-chip" title={`${citation.id} — ${to}`}>
+    <Link to={to} className="citation-chip" title={citation.title ? `${citation.id} — ${citation.title}` : citation.id}>
       <strong>{citation.id}</strong>
       <span className="chip-sep">·</span>
       <span>{citation.title}</span>
