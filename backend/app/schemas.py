@@ -194,6 +194,18 @@ class DocumentDetailOut(DocumentOut):
     meeting: MeetingOut | None = None
 
 
+class AnalyticsOut(BaseModel):
+    total_queries: int
+    last_24h: int
+    refusal_rate: float
+    flagged_rate: float
+    p50_latency_ms: float | None
+    p95_latency_ms: float | None
+    by_role: dict[str, int]
+    per_day: list[dict]
+    top_cited: list[dict]
+
+
 class GuardrailLogEntryOut(BaseModel):
     query_id: int
     question: str
