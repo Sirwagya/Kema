@@ -1,4 +1,4 @@
-import { NavLink, useLocation, useNavigate } from 'react-router-dom'
+import { useLocation, useNavigate } from 'react-router-dom'
 import { api } from '../api/client'
 import { useChat } from '../context/ChatContext'
 import { useRole } from '../context/RoleContext'
@@ -36,32 +36,6 @@ export function AppSidebar() {
           <span className="brand-name">Kema</span>
         </div>
         <ModeSwitcher />
-      </div>
-
-      <div className="sidebar-section">
-        <div className="sidebar-section-label">Navigation</div>
-        <nav className="sidebar-nav">
-          <NavLink
-            to="/graph"
-            className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}
-          >
-            Graph
-          </NavLink>
-          <NavLink
-            to="/eval"
-            className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}
-          >
-            Eval
-          </NavLink>
-          {viewerRole === 'Manager' && (
-            <NavLink
-              to="/admin"
-              className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`}
-            >
-              Admin
-            </NavLink>
-          )}
-        </nav>
       </div>
 
       <div className="sidebar-threads">

@@ -2,9 +2,9 @@ import { useEffect, useRef, useState } from 'react'
 import { useLocation, useNavigate } from 'react-router-dom'
 import { useRole } from '../context/RoleContext'
 
-// Top-bar mode switcher: Chat and Documents live here instead of the
-// sidebar. Other sections (Graph, Eval, Admin) stay in the sidebar; the
-// button still names the current section so the bar never lies.
+// Mode switcher at the top of the sidebar: every section (Chat,
+// Documents, Graph, Eval, Admin) lives in this dropdown. The button
+// names the current section so it stays truthful on any route.
 const SECTION_LABELS: Array<{ match: (p: string) => boolean; label: string }> = [
   { match: (p) => p === '/', label: 'Chat' },
   { match: (p) => p.startsWith('/library') || p.startsWith('/documents'), label: 'Documents' },
@@ -43,6 +43,9 @@ export function ModeSwitcher() {
   const modes = [
     { label: 'Chat', to: '/' },
     ...(viewerRole !== 'External' ? [{ label: 'Documents', to: '/library' }] : []),
+    { label: 'Graph', to: '/graph' },
+    { label: 'Eval', to: '/eval' },
+    ...(viewerRole === 'Manager' ? [{ label: 'Admin', to: '/admin' }] : []),
   ]
 
   return (
