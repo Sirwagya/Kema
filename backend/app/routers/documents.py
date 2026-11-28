@@ -4,7 +4,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from app.db.session import activate_rls, get_db, resolve_viewer_role
+from app.db.session import get_db, resolve_viewer_role
 from app.models import Document
 from app.schemas import (
     DocStatus,
@@ -32,8 +32,7 @@ def list_documents(
     q: str | None = None,
     db: Session = Depends(get_db),
 ) -> list[DocumentOut]:
-    # Both Postgres RLS and explicit SQL predicate enforce role visibility.
-    activate_rls(db, viewer_role)
+    # Role visibility is enforced by the explicit SQL predicate below.
     search_pat = f"%{q.strip()}%" if q and q.strip() else None
     rows = db.execute(
         text("""
@@ -80,7 +79,6 @@ def get_document(
     viewer_role: ViewerRole = Depends(resolve_viewer_role),
     db: Session = Depends(get_db),
 ) -> DocumentDetailOut:
-    activate_rls(db, viewer_role)
     doc = _visible_doc(db, doc_id, viewer_role)
     if doc is None:
         raise HTTPException(status_code=404, detail="not found")

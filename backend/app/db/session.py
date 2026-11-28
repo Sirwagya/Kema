@@ -1,7 +1,7 @@
 from collections.abc import Generator
 
 from fastapi import Header, HTTPException, Query
-from sqlalchemy import create_engine, text
+from sqlalchemy import create_engine
 from sqlalchemy.orm import Session, sessionmaker
 
 from app.core.config import get_settings
@@ -17,12 +17,6 @@ def get_db() -> Generator[Session, None, None]:
         yield db
     finally:
         db.close()
-
-
-def activate_rls(db: Session, viewer_role: str) -> None:
-    """Switch the current transaction to the NOBYPASSRLS role with app.viewer_role."""
-    db.execute(text("SET LOCAL ROLE kema_app"))
-    db.execute(text("SELECT set_config('app.viewer_role', :r, true)"), {"r": viewer_role})
 
 
 def resolve_viewer_role(

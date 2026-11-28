@@ -22,7 +22,6 @@ from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
-from app.db.session import activate_rls
 from app.models import Document, Meeting, Person, Project, Task
 from app.schemas import Citation, ConversationTurn, QueryRequest, QueryResponse
 from app.services import guardrails, policy
@@ -100,8 +99,8 @@ def _persist_and_respond(
 ) -> QueryResponse:
     """Steps 10 & 11: log every query (answered or refused) and return the response."""
     latency_ms = int((time.perf_counter() - start) * 1000)
-    # Use plain INSERT without RETURNING so External/Staff can write audit rows
-    # while SELECT on queries remains Manager-only under RLS.
+    # Every query logs through the same plain INSERT; RBAC on reads happens
+    # in the routers, not the database.
     db.execute(
         text("""
             INSERT INTO queries (
@@ -135,16 +134,33 @@ def _persist_and_respond(
         latency_ms=latency_ms,
     )
 
-def resolve_project(db: Session, question: str) -> str | None:
-    """Match a project by P0NN ID, exact name, or unique distinctive first word."""
+def resolve_project(db: Session, question: str, viewer_role: str) -> str | None:
+    """Match a project by P0NN ID, exact name, or unique distinctive first word.
+
+    Only projects with at least one role-visible document are considered, so
+    routing never hints at Restricted-only projects.
+    """
     m = re.search(r"\b(P\d{3})\b", question)
-    if m:
-        row = db.get(Project, m.group(1))
-        if row:
-            return row.project_id
+    if m and policy.has_any_visible_records(
+        db, viewer_role, m.group(1), datetime.now(timezone.utc)
+    ):
+        return m.group(1)
 
     lowered = f" {question.lower()} "
-    projects = db.scalars(select(Project)).all()
+    projects = [
+        Project(project_id=r["project_id"], project=r["project"])
+        for r in db.execute(
+            text("""
+                SELECT p.project_id, p.project FROM projects p
+                WHERE EXISTS (
+                    SELECT 1 FROM documents d
+                    WHERE d.project_id = p.project_id
+                      AND role_can_read_doc(:role, d.doc_id, d.visibility)
+                )
+            """),
+            {"role": viewer_role},
+        ).mappings()
+    ]
     for project in projects:
         if project.project and project.project.lower() in lowered:
             return project.project_id
@@ -306,8 +322,13 @@ def _answer_for_project(
 
     # Steps 7+8: compose prompt (StruQ-tagged evidence) and generate.
     author = db.get(Person, primary.author_id) if primary.author_id else None
+    task_vis = policy.allowed_visibility(db, req.viewer_role)
     related_tasks = list(
-        db.scalars(select(Task).where(Task.source_doc == primary.doc_id).order_by(Task.due_date.nulls_last()))
+        db.scalars(
+            select(Task)
+            .where(Task.source_doc == primary.doc_id, Task.visibility.in_(task_vis or ["__none__"]))
+            .order_by(Task.due_date.nulls_last())
+        )
     )
     author_line = (
         f"Author: {author.name} ({author.person_id}, {author.team}, {author.role})"
@@ -362,11 +383,13 @@ def _answer_for_project(
         flagged_context=flagged_context,
     )
 
-def _infer_project_from_history(db: Session, history: list[ConversationTurn] | None) -> str | None:
+def _infer_project_from_history(
+    db: Session, history: list[ConversationTurn] | None, viewer_role: str
+) -> str | None:
     if not history:
         return None
     for turn in reversed(history[-6:]):
-        pid = resolve_project(db, turn.content)
+        pid = resolve_project(db, turn.content, viewer_role)
         if pid is not None:
             return pid
         for cid in [*turn.cited_ids, *_extract_ids(turn.content)]:
@@ -389,11 +412,14 @@ def _format_history_for_prompt(history: list[ConversationTurn] | None) -> str:
     return "\n".join(lines)
 
 def _heuristic_query_plan(
-    db: Session, question: str, history: list[ConversationTurn] | None = None
+    db: Session,
+    question: str,
+    history: list[ConversationTurn] | None = None,
+    viewer_role: str = "Manager",
 ) -> QueryPlan:
     if _GREETING_RE.match(question):
         return QueryPlan(intent="greeting", search_query=question)
-    pid = resolve_project(db, question)
+    pid = resolve_project(db, question, viewer_role)
     if pid is not None:
         return QueryPlan(intent="project_query", project_id=pid, search_query=question)
     if _is_catalog_query(question):
@@ -405,7 +431,7 @@ def _heuristic_query_plan(
             status_filter=_extract_status_filter(question),
         )
     if history and _FOLLOWUP_CUE_RE.search(question):
-        hist_pid = _infer_project_from_history(db, history)
+        hist_pid = _infer_project_from_history(db, history, viewer_role)
         if hist_pid is not None:
             return QueryPlan(intent="project_query", project_id=hist_pid, search_query=question)
     return QueryPlan(intent="open_search", search_query=question)
@@ -416,21 +442,19 @@ def run_pipeline(db: Session, req: QueryRequest, llm: LlmProvider | None) -> Que
     if as_of.tzinfo is None:
         as_of = as_of.replace(tzinfo=timezone.utc)
 
-    # Step 1: Activate database RLS for this viewer role for the transaction.
-    activate_rls(db, req.viewer_role)
 
-    # Step 2: input guardrail (flagged is logged, never obeyed).
+    # Step 1: input guardrail (flagged is logged, never obeyed).
     flagged_input = guardrails.screen_input(req.question)
 
-    # Step 3: ACL resolve (baseline access_rules visibility per role).
+    # Step 2: ACL resolve (baseline access_rules visibility per role).
     if not policy.has_any_corpus_access(db, req.viewer_role):
         return _persist_and_respond(
             db, req, as_of, MSG_NO_ACCESS, [], start, refused=True, flagged_input=flagged_input
         )
 
-    # Step 3b: deterministic heuristic router (the LLM planner was removed:
+    # Step 2b: deterministic heuristic router (the LLM planner was removed:
     # it doubled latency per answer and made evals non-deterministic).
-    plan = _heuristic_query_plan(db, req.question, req.history)
+    plan = _heuristic_query_plan(db, req.question, req.history, req.viewer_role)
 
     if plan.intent == "greeting" and not flagged_input:
         return _answer_greeting(db, req, as_of, llm, start, flagged_input)
@@ -461,9 +485,22 @@ def _answer_greeting(
     start: float,
     flagged_input: bool,
 ) -> QueryResponse:
-    """Reply to pure greetings/help prompts within the active role's RLS boundary."""
-    visible_projects = db.scalars(select(Project).order_by(Project.project_id)).all()
-    sample_names = [p.project for p in visible_projects[:3] if p.project]
+    """Reply to pure greetings/help prompts within the active role's access boundary."""
+    visible_projects = list(
+        db.execute(
+            text("""
+                SELECT p.* FROM projects p
+                WHERE EXISTS (
+                    SELECT 1 FROM documents d
+                    WHERE d.project_id = p.project_id
+                      AND role_can_read_doc(:role, d.doc_id, d.visibility)
+                )
+                ORDER BY p.project_id
+            """),
+            {"role": req.viewer_role},
+        ).mappings()
+    )
+    sample_names = [p["project"] for p in visible_projects[:3] if p["project"]]
     sample_list = ", ".join(sample_names) or "visible projects"
 
     answer_text = ""
@@ -519,7 +556,7 @@ def _answer_catalog_query(
     only_restricted: bool = False,
     status_filter: str | None = None,
 ) -> QueryResponse:
-    """List accessible documents/projects as of the clock under active RLS + RBAC."""
+    """List accessible documents/projects as of the clock under the role's ACL."""
     vis = policy.allowed_visibility(db, req.viewer_role)
     only_restricted = only_restricted or ("restricted" in req.question.lower())
     if only_restricted and "Restricted" not in vis:
@@ -536,9 +573,10 @@ def _answer_catalog_query(
                 FROM documents d
                 LEFT JOIN projects p ON p.project_id = d.project_id
                 WHERE d.timestamp <= :as_of
+                  AND role_can_read_doc(:role, d.doc_id, d.visibility)
                 ORDER BY d.project_id, d.timestamp DESC
             """),
-            {"as_of": as_of},
+            {"as_of": as_of, "role": req.viewer_role},
         ).mappings()
     ]
     superseded_ids = {

@@ -1,4 +1,4 @@
-"""Tests for continuous multi-turn chat threads and strict RLS role isolation."""
+"""Tests for continuous multi-turn chat threads and strict role isolation."""
 
 import pytest
 from fastapi.testclient import TestClient
@@ -85,7 +85,7 @@ def test_thread_creation_persistence_and_multi_turn_followup():
             client.delete(f"/api/threads/{created_tid}", params={"viewer_role": "Staff"})
 
 
-def test_threads_enforce_strict_rls_isolation_across_roles():
+def test_threads_enforce_strict_role_isolation_across_roles():
     mgr_tid: str | None = None
     try:
         r_mgr = client.post(
@@ -101,7 +101,7 @@ def test_threads_enforce_strict_rls_isolation_across_roles():
         mgr_tid = r_mgr.json()["thread_id"]
         assert mgr_tid
 
-        # Staff cannot list, read, continue, or delete Manager's thread under Postgres RLS.
+        # Staff cannot list, read, continue, or delete Manager's thread.
         staff_list = client.get("/api/threads", params={"viewer_role": "Staff"})
         assert staff_list.status_code == 200
         assert all(t["thread_id"] != mgr_tid for t in staff_list.json())

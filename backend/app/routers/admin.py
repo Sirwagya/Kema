@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, Query
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from app.db.session import activate_rls, get_db, require_manager
+from app.db.session import get_db, require_manager
 from app.schemas import (
     GuardrailLogEntryOut,
     ViewerRole,
@@ -17,8 +17,7 @@ def guardrail_log(
     _manager: ViewerRole = Depends(require_manager),
     db: Session = Depends(get_db),
 ) -> list[GuardrailLogEntryOut]:
-    # Manager-only audit trail enforced by both RBAC dependency and queries RLS.
-    activate_rls(db, "Manager")
+    # Manager-only audit trail enforced by the RBAC dependency.
     rows = db.execute(
         text("""
             SELECT query_id, question, viewer_role, as_of, refused, flagged_input,

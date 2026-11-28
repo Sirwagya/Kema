@@ -1,12 +1,15 @@
-"""Tests verifying database-level Postgres RLS (kema_app) and API-level RBAC."""
+"""API-level RBAC tests: role predicates in SQL, Manager-only endpoints.
+
+(Postgres RLS was removed in favor of the TRD's application-level SQL
+predicates; see schema.sql and the routers' role_can_read_doc usage.)
+"""
 
 import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import text
-from sqlalchemy.exc import ProgrammingError
 
 from app.core.config import get_settings
-from app.db.session import SessionLocal, activate_rls
+from app.db.session import SessionLocal
 from app.main import app
 
 client = TestClient(app)
@@ -31,57 +34,6 @@ def _local_mode(monkeypatch):
     get_settings.cache_clear()
     yield
     get_settings.cache_clear()
-
-
-def test_postgres_rls_enforces_visibility_without_where_clause():
-    # Raw SELECT count(*) with NO WHERE clause must respect RLS under kema_app.
-    with SessionLocal() as db:
-        activate_rls(db, "External")
-        assert db.execute(text("SELECT count(*) FROM documents")).scalar_one() == 0
-        assert db.execute(text("SELECT count(*) FROM chunks")).scalar_one() == 0
-        assert db.execute(text("SELECT count(*) FROM meetings")).scalar_one() == 0
-        assert db.execute(text("SELECT count(*) FROM tasks")).scalar_one() == 0
-        assert db.execute(text("SELECT count(*) FROM messages")).scalar_one() == 0
-        assert db.execute(text("SELECT count(*) FROM projects")).scalar_one() == 0
-        assert db.execute(text("SELECT count(*) FROM people")).scalar_one() == 0
-        assert db.execute(text("SELECT count(*) FROM queries")).scalar_one() == 0
-        db.rollback()
-
-        activate_rls(db, "Staff")
-        assert db.execute(text("SELECT count(*) FROM documents")).scalar_one() == 81
-        assert db.execute(text("SELECT count(*) FROM documents WHERE visibility = 'Restricted'")).scalar_one() == 0
-        assert db.execute(text("SELECT count(*) FROM chunks WHERE visibility = 'Restricted'")).scalar_one() == 0
-        assert db.execute(text("SELECT count(*) FROM meetings")).scalar_one() == 16
-        assert db.execute(text("SELECT count(*) FROM tasks")).scalar_one() == 40
-        assert db.execute(text("SELECT count(*) FROM messages")).scalar_one() == 400
-        assert db.execute(text("SELECT count(*) FROM projects")).scalar_one() == 16
-        assert db.execute(text("SELECT count(*) FROM people")).scalar_one() == 30
-        assert db.execute(text("SELECT count(*) FROM practice_queries")).scalar_one() == 12
-        assert db.execute(text("SELECT count(*) FROM queries")).scalar_one() == 0
-        db.rollback()
-
-        activate_rls(db, "Manager")
-        assert db.execute(text("SELECT count(*) FROM documents")).scalar_one() == 101
-        assert db.execute(text("SELECT count(*) FROM chunks")).scalar_one() == 621
-        assert db.execute(text("SELECT count(*) FROM meetings")).scalar_one() == 20
-        assert db.execute(text("SELECT count(*) FROM tasks")).scalar_one() == 50
-        assert db.execute(text("SELECT count(*) FROM messages")).scalar_one() == 500
-        assert db.execute(text("SELECT count(*) FROM projects")).scalar_one() == 20
-        assert db.execute(text("SELECT count(*) FROM practice_queries")).scalar_one() == 14
-        db.rollback()
-
-
-def test_postgres_rls_blocks_staff_insert_into_documents():
-    with SessionLocal() as db:
-        activate_rls(db, "Staff")
-        with pytest.raises(ProgrammingError):
-            db.execute(
-                text("""
-                    INSERT INTO documents (doc_id, project_id, title, status, timestamp, visibility, body)
-                    VALUES ('D999', 'P001', 'Unauthorized', 'Approved', now(), 'Internal', 'Blocked by RLS')
-                """)
-            )
-        db.rollback()
 
 
 def test_api_rbac_forbids_non_managers_on_admin_eval_ingest():

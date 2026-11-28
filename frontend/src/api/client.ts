@@ -1,5 +1,5 @@
 // Thin client over the backend API. All visibility filtering and RBAC are
-// enforced server-side via X-Viewer-Role and Postgres RLS.
+// enforced server-side via X-Viewer-Role and explicit SQL predicates.
 
 const API_BASE = (import.meta.env.VITE_API_BASE_URL ?? '').replace(/\/$/, '')
 

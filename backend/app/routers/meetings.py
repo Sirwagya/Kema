@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from app.db.session import activate_rls, get_db, resolve_viewer_role
+from app.db.session import get_db, resolve_viewer_role
 from app.schemas import MeetingOut, ViewerRole
 
 router = APIRouter(prefix="/api", tags=["meetings"])
@@ -14,7 +14,6 @@ def list_meetings(
     project_id: str | None = None,
     db: Session = Depends(get_db),
 ) -> list[MeetingOut]:
-    activate_rls(db, viewer_role)
     rows = db.execute(
         text("""
             SELECT m.* FROM meetings m

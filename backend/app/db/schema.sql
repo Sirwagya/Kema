@@ -87,11 +87,10 @@ CREATE INDEX IF NOT EXISTS idx_chunks_source ON chunks (source_table, source_id)
 
 -- Unified doc read predicate over the baseline role rules (access_rules).
 -- p_doc_id is accepted for call-site uniformity and future per-doc rules.
--- SECURITY DEFINER reading only access_rules (never documents) avoids RLS recursion.
 CREATE OR REPLACE FUNCTION role_can_read_doc(
     p_viewer_role text, p_doc_id text, p_visibility text
 ) RETURNS boolean
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
+LANGUAGE sql STABLE AS $$
     SELECT EXISTS (
         SELECT 1 FROM access_rules
         WHERE viewer_role = p_viewer_role
@@ -143,43 +142,16 @@ CREATE TABLE IF NOT EXISTS eval_runs (
     results jsonb NOT NULL
 );
 
--- Indexes supporting RLS predicates and foreign-key joins.
+-- Indexes supporting access predicates and foreign-key joins.
 CREATE INDEX IF NOT EXISTS idx_documents_project_vis ON documents (project_id, visibility);
 CREATE INDEX IF NOT EXISTS idx_meetings_project_vis ON meetings (project_id, visibility);
 CREATE INDEX IF NOT EXISTS idx_tasks_source_doc ON tasks (source_doc);
 CREATE INDEX IF NOT EXISTS idx_chunks_vis_ts ON chunks (visibility, ts);
 
--- Least-privilege non-superuser runtime role subject to FORCE ROW LEVEL SECURITY.
-DO $$
-BEGIN
-    IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'kema_app') THEN
-        CREATE ROLE kema_app NOLOGIN NOSUPERUSER NOBYPASSRLS;
-    END IF;
-END $$;
-
-GRANT USAGE ON SCHEMA public TO kema_app;
-GRANT SELECT ON people, projects, documents, messages, tasks, meetings, practice_queries, access_rules, chunks, queries, eval_runs TO kema_app;
-GRANT INSERT ON documents, chunks, queries, eval_runs TO kema_app;
-GRANT UPDATE ON documents, chunks TO kema_app;
-GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO kema_app;
-
-CREATE OR REPLACE FUNCTION app_viewer_role() RETURNS text
-LANGUAGE sql STABLE AS $$
-    SELECT coalesce(nullif(current_setting('app.viewer_role', true), ''), 'External');
-$$;
-
-CREATE OR REPLACE FUNCTION app_allowed_visibility() RETURNS text[]
-LANGUAGE sql STABLE SECURITY DEFINER SET search_path = public AS $$
-    SELECT coalesce(
-        (SELECT allowed_visibility FROM access_rules WHERE viewer_role = app_viewer_role()),
-        ARRAY[]::text[]
-    );
-$$;
-
 CREATE OR REPLACE FUNCTION find_restricted_leaks_sql(
     p_viewer_role text, p_ids text[], p_lowered text
 ) RETURNS text[]
-LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = public AS $$
+LANGUAGE plpgsql STABLE AS $$
 DECLARE
     v_allowed text[];
     v_leaks text[] := ARRAY[]::text[];
@@ -221,107 +193,6 @@ BEGIN
     RETURN v_leaks;
 END $$;
 
-GRANT EXECUTE ON FUNCTION role_can_read_doc(text, text, text) TO kema_app;
-GRANT EXECUTE ON FUNCTION current_approved_documents(text, text, timestamptz) TO kema_app;
-GRANT EXECUTE ON FUNCTION app_viewer_role() TO kema_app;
-GRANT EXECUTE ON FUNCTION app_allowed_visibility() TO kema_app;
-GRANT EXECUTE ON FUNCTION find_restricted_leaks_sql(text, text[], text) TO kema_app;
-
--- Row-Level Security policies enforced on all role-scoped tables.
-ALTER TABLE documents ENABLE ROW LEVEL SECURITY;
-ALTER TABLE documents FORCE ROW LEVEL SECURITY;
-DROP POLICY IF EXISTS documents_select_policy ON documents;
-CREATE POLICY documents_select_policy ON documents
-    FOR SELECT TO kema_app USING (role_can_read_doc((SELECT app_viewer_role()), doc_id, visibility));
-DROP POLICY IF EXISTS documents_insert_policy ON documents;
-CREATE POLICY documents_insert_policy ON documents
-    FOR INSERT TO kema_app WITH CHECK ((SELECT app_viewer_role()) = 'Manager');
-DROP POLICY IF EXISTS documents_update_policy ON documents;
-CREATE POLICY documents_update_policy ON documents
-    FOR UPDATE TO kema_app
-    USING ((SELECT app_viewer_role()) = 'Manager')
-    WITH CHECK ((SELECT app_viewer_role()) = 'Manager');
-
-ALTER TABLE chunks ENABLE ROW LEVEL SECURITY;
-ALTER TABLE chunks FORCE ROW LEVEL SECURITY;
-DROP POLICY IF EXISTS chunks_select_policy ON chunks;
-CREATE POLICY chunks_select_policy ON chunks
-    FOR SELECT TO kema_app USING (
-        visibility = ANY(app_allowed_visibility())
-        OR (source_table = 'documents' AND role_can_read_doc((SELECT app_viewer_role()), source_id, visibility))
-    );
-DROP POLICY IF EXISTS chunks_insert_policy ON chunks;
-CREATE POLICY chunks_insert_policy ON chunks
-    FOR INSERT TO kema_app WITH CHECK ((SELECT app_viewer_role()) = 'Manager');
-DROP POLICY IF EXISTS chunks_update_policy ON chunks;
-CREATE POLICY chunks_update_policy ON chunks
-    FOR UPDATE TO kema_app
-    USING ((SELECT app_viewer_role()) = 'Manager')
-    WITH CHECK ((SELECT app_viewer_role()) = 'Manager');
-
-ALTER TABLE messages ENABLE ROW LEVEL SECURITY;
-ALTER TABLE messages FORCE ROW LEVEL SECURITY;
-DROP POLICY IF EXISTS messages_select_policy ON messages;
-CREATE POLICY messages_select_policy ON messages
-    FOR SELECT TO kema_app USING (visibility = ANY(app_allowed_visibility()));
-
-ALTER TABLE tasks ENABLE ROW LEVEL SECURITY;
-ALTER TABLE tasks FORCE ROW LEVEL SECURITY;
-DROP POLICY IF EXISTS tasks_select_policy ON tasks;
-CREATE POLICY tasks_select_policy ON tasks
-    FOR SELECT TO kema_app USING (visibility = ANY(app_allowed_visibility()));
-
-ALTER TABLE meetings ENABLE ROW LEVEL SECURITY;
-ALTER TABLE meetings FORCE ROW LEVEL SECURITY;
-DROP POLICY IF EXISTS meetings_select_policy ON meetings;
-CREATE POLICY meetings_select_policy ON meetings
-    FOR SELECT TO kema_app USING (visibility = ANY(app_allowed_visibility()));
-
-ALTER TABLE projects ENABLE ROW LEVEL SECURITY;
-ALTER TABLE projects FORCE ROW LEVEL SECURITY;
-DROP POLICY IF EXISTS projects_select_policy ON projects;
-CREATE POLICY projects_select_policy ON projects
-    FOR SELECT TO kema_app USING (
-        (SELECT app_viewer_role()) = 'Manager'
-        OR EXISTS (
-            SELECT 1 FROM documents d
-            WHERE d.project_id = projects.project_id
-              AND role_can_read_doc((SELECT app_viewer_role()), d.doc_id, d.visibility)
-        )
-    );
-
-ALTER TABLE people ENABLE ROW LEVEL SECURITY;
-ALTER TABLE people FORCE ROW LEVEL SECURITY;
-DROP POLICY IF EXISTS people_select_policy ON people;
-CREATE POLICY people_select_policy ON people
-    FOR SELECT TO kema_app USING ((SELECT app_viewer_role()) IN ('Staff', 'Manager'));
-
-ALTER TABLE practice_queries ENABLE ROW LEVEL SECURITY;
-ALTER TABLE practice_queries FORCE ROW LEVEL SECURITY;
-DROP POLICY IF EXISTS practice_queries_select_policy ON practice_queries;
-CREATE POLICY practice_queries_select_policy ON practice_queries
-    FOR SELECT TO kema_app USING (
-        (SELECT app_viewer_role()) = 'Manager'
-        OR viewer_role = (SELECT app_viewer_role())
-    );
-
-ALTER TABLE queries ENABLE ROW LEVEL SECURITY;
-ALTER TABLE queries FORCE ROW LEVEL SECURITY;
-DROP POLICY IF EXISTS queries_insert_policy ON queries;
-CREATE POLICY queries_insert_policy ON queries
-    FOR INSERT TO kema_app WITH CHECK (viewer_role = (SELECT app_viewer_role()));
-DROP POLICY IF EXISTS queries_select_policy ON queries;
-CREATE POLICY queries_select_policy ON queries
-    FOR SELECT TO kema_app USING ((SELECT app_viewer_role()) = 'Manager');
-
-ALTER TABLE eval_runs ENABLE ROW LEVEL SECURITY;
-ALTER TABLE eval_runs FORCE ROW LEVEL SECURITY;
-DROP POLICY IF EXISTS eval_runs_manager_policy ON eval_runs;
-CREATE POLICY eval_runs_manager_policy ON eval_runs
-    FOR ALL TO kema_app
-    USING ((SELECT app_viewer_role()) = 'Manager')
-    WITH CHECK ((SELECT app_viewer_role()) = 'Manager');
-
 -- Role-isolated persistent chat threads and multi-turn messages.
 CREATE TABLE IF NOT EXISTS chat_threads (
     thread_id text PRIMARY KEY,
@@ -349,23 +220,3 @@ CREATE TABLE IF NOT EXISTS chat_messages (
 
 CREATE INDEX IF NOT EXISTS idx_chat_threads_role_updated ON chat_threads (viewer_role, updated_at DESC);
 CREATE INDEX IF NOT EXISTS idx_chat_messages_thread_id ON chat_messages (thread_id, msg_id ASC);
-
-GRANT SELECT, INSERT, UPDATE, DELETE ON chat_threads, chat_messages TO kema_app;
-GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO kema_app;
-
-ALTER TABLE chat_threads ENABLE ROW LEVEL SECURITY;
-ALTER TABLE chat_threads FORCE ROW LEVEL SECURITY;
-DROP POLICY IF EXISTS chat_threads_role_policy ON chat_threads;
-CREATE POLICY chat_threads_role_policy ON chat_threads
-    FOR ALL TO kema_app
-    USING (viewer_role = (SELECT app_viewer_role()))
-    WITH CHECK (viewer_role = (SELECT app_viewer_role()));
-
-ALTER TABLE chat_messages ENABLE ROW LEVEL SECURITY;
-ALTER TABLE chat_messages FORCE ROW LEVEL SECURITY;
-DROP POLICY IF EXISTS chat_messages_role_policy ON chat_messages;
-CREATE POLICY chat_messages_role_policy ON chat_messages
-    FOR ALL TO kema_app
-    USING (viewer_role = (SELECT app_viewer_role()))
-    WITH CHECK (viewer_role = (SELECT app_viewer_role()));
-

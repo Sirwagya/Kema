@@ -5,7 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
-from app.db.session import activate_rls, get_db, require_manager
+from app.db.session import get_db, require_manager
 from app.schemas import EvalReportOut, EvalResultOut, QueryRequest, QueryResponse, ViewerRole
 from app.services import guardrails
 from app.services.llm import LlmError, get_llm
@@ -89,7 +89,6 @@ def _expected_behaviour(db: Session, query_id: str) -> dict:
 
 def evaluate_practice_queries(db: Session, llm) -> EvalReportOut:
     """Execute all 14 practice queries against mechanical ground truth and persist the report."""
-    activate_rls(db, "Manager")
     rows = list(
         db.execute(
             text("""
@@ -108,8 +107,6 @@ def evaluate_practice_queries(db: Session, llm) -> EvalReportOut:
             QueryRequest(question=r["question"], viewer_role=role, as_of=r["as_of"]),
             llm,
         )
-        # run_pipeline commits (resetting SET LOCAL ROLE); restore Manager RLS for ground-truth + eval_runs.
-        activate_rls(db, "Manager")
         truth = _expected_behaviour(db, r["query_id"])
         expected = truth["expected"]
         expected_doc = truth["doc_id"]
@@ -201,7 +198,6 @@ def list_runs(
     _manager: ViewerRole = Depends(require_manager),
     db: Session = Depends(get_db),
 ) -> list[dict]:
-    activate_rls(db, "Manager")
     rows = db.execute(
         text("""
             SELECT run_id, ran_at, passed_count, total FROM eval_runs
@@ -217,7 +213,6 @@ def get_run(
     _manager: ViewerRole = Depends(require_manager),
     db: Session = Depends(get_db),
 ) -> EvalReportOut:
-    activate_rls(db, "Manager")
     row = db.execute(
         text("SELECT run_id, ran_at, passed_count, total, results FROM eval_runs WHERE run_id = :id"),
         {"id": run_id},
