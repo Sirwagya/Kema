@@ -19,7 +19,7 @@ def list_meetings(
             SELECT m.* FROM meetings m
             JOIN access_rules a ON a.viewer_role = :role
             WHERE m.visibility = ANY(a.allowed_visibility)
-              AND (:project_id::text IS NULL OR m.project_id = :project_id)
+              AND (CAST(:project_id AS text) IS NULL OR m.project_id = :project_id)
             ORDER BY m.timestamp DESC
         """),
         {"role": viewer_role, "project_id": project_id},

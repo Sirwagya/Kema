@@ -8,11 +8,15 @@ Usage:
 
 import io
 import sys
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import openpyxl
 from sqlalchemy import text
 from sqlalchemy.orm import Session
+
+# Dataset convention (Readme sheet): all timestamps are IST wall times.
+IST_TZ = timezone(timedelta(hours=5, minutes=30), name="IST")
 
 # sheet name -> (table, ordered column list). Names mirror the dataset exactly.
 SHEETS: dict[str, tuple[str, list[str]]] = {
@@ -51,6 +55,15 @@ INSERT_ORDER = [
 ]
 
 
+def _coerce(v: object) -> object:
+    """Blank -> NULL; naive datetimes are IST wall times per the dataset Readme."""
+    if v is None or v == "":
+        return None
+    if isinstance(v, datetime) and v.tzinfo is None:
+        return v.replace(tzinfo=IST_TZ)
+    return v
+
+
 def ingest_xlsx(db: Session, payload: bytes) -> dict[str, int]:
     wb = openpyxl.load_workbook(io.BytesIO(payload), data_only=True)
     available = set(wb.sheetnames)
@@ -61,6 +74,12 @@ def ingest_xlsx(db: Session, payload: bytes) -> dict[str, int]:
     counts: dict[str, int] = {}
     # Timestamp columns need no casting: psycopg adapts datetimes natively and
     # openpyxl already returns them as datetime/date objects.
+
+    # Wipe all dataset tables (plus derived chunks) in one statement: FKs make
+    # per-table truncation impossible, and one reload is one atomic swap.
+    tables = ", ".join(SHEETS[s][0] for s in INSERT_ORDER)
+    db.execute(text(f"TRUNCATE {tables}, chunks RESTART IDENTITY CASCADE"))
+
     for sheet in INSERT_ORDER:
         table, cols = SHEETS[sheet]
         ws = wb[sheet]
@@ -70,26 +89,37 @@ def ingest_xlsx(db: Session, payload: bytes) -> dict[str, int]:
             found = set(headers)
             raise ValueError(f"sheet {sheet}: columns {sorted(set(cols) - found)} not found in {sorted(found)}")
 
-        db.execute(text(f"TRUNCATE {table}"))
         rows = []
         for row in ws.iter_rows(min_row=2, values_only=True):
             if all(v is None for v in row):
                 continue
-            values = []
-            for c in cols:
-                v = row[col_idx[c]]
-                values.append("" if v is None else v)  # blanks = unknown (README convention)
-            rows.append(values)
+            rows.append({f"v{i}": _coerce(v) for i, v in enumerate(
+                (row[col_idx[c]] for c in cols)
+            )})  # blanks = unknown (README convention), incl. FK columns
+        if sheet == "Access_Rules":
+            # Parse allowed_visibility to text[]: "None" -> {}, "Internal; Restricted" -> array.
+            for r in rows:
+                raw = r["v1"]
+                r["v1"] = [] if raw is None or str(raw).strip().lower() == "none" else [
+                    p.strip() for p in str(raw).split(";") if p.strip()
+                ]
         if rows:
-            placeholders = ", ".join(f":{i}" for i in range(len(cols)))
+            placeholders = ", ".join(f":v{i}" for i in range(len(cols)))
             col_list = ", ".join(cols)
             db.execute(
                 text(f"INSERT INTO {table} ({col_list}) VALUES ({placeholders})"),
-                [dict(zip(range(len(cols)), r)) for r in rows],
+                rows,
             )
         counts[table] = len(rows)
 
     db.commit()
+
+    # Rebuild derived chunks + embeddings (FR2). Runs on every ingest so the
+    # corpus and its index never drift apart.
+    from app.services.chunking import rebuild_chunks
+    from app.services.llm import get_embedder
+
+    counts["chunks"] = rebuild_chunks(db, get_embedder().embed_batch)
     return counts
 
 
@@ -100,6 +130,7 @@ def main() -> None:
     if not path.exists():
         sys.exit(f"file not found: {path}")
 
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
     from app.db.session import SessionLocal
 
     with SessionLocal() as db:
