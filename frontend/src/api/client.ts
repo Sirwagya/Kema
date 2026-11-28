@@ -64,7 +64,10 @@ export const api = {
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ username, password }),
     })
-    if (!res.ok) throw new Error('Invalid username or password')
+    if (res.status === 401) throw new Error('Invalid username or password.')
+    if (!res.ok) {
+      throw new Error(`Sign-in failed (server error ${res.status}). Check the backend is running the latest code and schema.`)
+    }
     return res.json() as Promise<Session>
   },
 

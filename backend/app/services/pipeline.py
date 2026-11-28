@@ -44,7 +44,18 @@ Format every answer in clean, scannable Markdown:
 
 MSG_NO_ACCESS = "I don't have access to approved records on that."
 _GREETING_RE = re.compile(
-    r"^\s*(?:hi|hello|hey|greetings|howdy|good\s+(?:morning|afternoon|evening)|help|what can you (?:do|help(?: me)? with)\??|who are you\??)\s*[!.,?]*\s*$",
+    # Pure small talk only (anchored full-string, so corpus questions never match):
+    # greetings with an optional vocative ("hi kema"), how-are-you, thanks, bye,
+    # and bare acknowledgments.
+    r"^\s*(?:"
+    r"(?:hi+|hello|hey+|yo|greetings|howdy|namaste|hola)(?:\s+(?:there|kema|team|everyone|all))?"
+    r"|good\s+(?:morning|afternoon|evening|night|day)(?:\s+(?:kema|team|all))?"
+    r"|how\s+are\s+you(?:\s+doing)?|how(?:'s| is)\s+it\s+going|(?:what(?:'s| is)\s+up|sup)(?:\s+kema)?"
+    r"|(?:thanks|thank\s+you|thx|ty)(?:\s+(?:a\s+lot|so\s+much|kema|you))?"
+    r"|bye+|good\s*bye|see\s+you(?:\s+(?:later|soon))?|good\s*night"
+    r"|ok(?:ay)?|cool|nice|great|got\s+it|understood|perfect"
+    r"|help|what can you (?:do|help(?: me)? with)\??|who are you\??"
+    r")\s*[!.,?~]*\s*$",
     re.I,
 )
 _FOLLOWUP_CUE_RE = re.compile(
@@ -506,7 +517,7 @@ def _answer_greeting(
     answer_text = ""
     if llm is not None:
         greeting_sys = (
-            "You are Kema, an enterprise project memory assistant. Greet the user warmly and briefly in Markdown. "
+            "You are Kema, an enterprise project memory assistant. Respond to this small talk warmly and briefly in Markdown. "
             "Mention their active role and how many projects they can access, suggest 2-3 concrete questions they can ask "
             "(using ONLY the provided sample project names), and never invent any policy values, dates, or decisions."
         )
@@ -522,14 +533,23 @@ def _answer_greeting(
             answer_text = ""
 
     if not answer_text:
+        low = req.question.strip().lower()
         example_project = sample_names[0] if sample_names else "a project"
-        answer_text = (
-            f"Hello! I'm **Kema**, your role-aware project memory assistant.\n\n"
-            f"You're currently viewing as **{req.viewer_role}** with access to **{len(visible_projects)} projects**. Here are a few things you can ask:\n"
-            f"- *\"Show me the files I have access to\"*\n"
-            f"- *\"What is the current approved status for {example_project}, and why did it change?\"*\n"
-            f"- *\"What happened as of a specific date (e.g., 2026-08-06)?\"*"
-        )
+        if re.search(r"\b(bye|good\s*bye|see\s+you|good\s*night)\b", low):
+            answer_text = "Goodbye! I'll be here whenever you need project answers."
+        elif re.search(r"\b(thanks|thank\s+you|thx|ty)\b", low) or low in {"ok", "okay", "cool", "nice", "great", "got it", "understood", "perfect"}:
+            answer_text = (
+                "You're welcome! Ask me anything about your visible projects - "
+                f"for example, *\"What is the current approved status for {example_project}, and why did it change?\"*"
+            )
+        else:
+            answer_text = (
+                f"Hello! I'm **Kema**, your role-aware project memory assistant.\n\n"
+                f"You're currently viewing as **{req.viewer_role}** with access to **{len(visible_projects)} projects**. Here are a few things you can ask:\n"
+                f"- *\"Show me the files I have access to\"*\n"
+                f"- *\"What is the current approved status for {example_project}, and why did it change?\"*\n"
+                f"- *\"What happened as of a specific date (e.g., 2026-08-06)?\"*"
+            )
 
     if guardrails.find_restricted_leaks(db, req.viewer_role, answer_text):
         return _persist_and_respond(

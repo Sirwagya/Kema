@@ -159,3 +159,23 @@ def test_greeting_returns_role_safe_welcome_without_restricted_leaks():
 
     assert ext_resp.refused is True
     assert ext_resp.citations == []
+
+
+def test_small_talk_variants_and_no_false_positives():
+    with SessionLocal() as db:
+        hi = run_pipeline(db, QueryRequest(question="Hi Kema", viewer_role="Staff"), llm=None)
+        thanks = run_pipeline(db, QueryRequest(question="thanks a lot", viewer_role="Staff"), llm=None)
+        bye = run_pipeline(db, QueryRequest(question="bye", viewer_role="Staff"), llm=None)
+        howru = run_pipeline(db, QueryRequest(question="how are you?", viewer_role="Staff"), llm=None)
+        corpus = run_pipeline(
+            db,
+            QueryRequest(question="What is the current approved release window for Atlas checkout?", viewer_role="Staff"),
+            llm=None,
+        )
+
+    assert hi.refused is False and "no approved record" not in hi.answer
+    assert thanks.refused is False and "welcome" in thanks.answer.lower()
+    assert bye.refused is False and "goodbye" in bye.answer.lower()
+    assert howru.refused is False and "no approved record" not in howru.answer
+    # Corpus questions must still take the grounded path, never small talk.
+    assert corpus.refused is False and "release window" in corpus.answer.lower()

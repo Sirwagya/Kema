@@ -1,7 +1,10 @@
+from pathlib import Path
+
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.config import get_settings
+from app.db.session import engine
 from app.routers import (
     admin,
     auth,
@@ -27,6 +30,15 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+@app.on_event("startup")
+def apply_schema() -> None:
+    # Idempotent (CREATE IF NOT EXISTS / ON CONFLICT DO NOTHING), same file the
+    # docker entrypoint applies - keeps a plain `uvicorn` run self-sufficient.
+    schema = (Path(__file__).resolve().parent / "db" / "schema.sql").read_text()
+    with engine.begin() as conn:
+        conn.exec_driver_sql(schema)
+
 
 for router in (
     health.router,
