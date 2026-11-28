@@ -1,5 +1,5 @@
 :root {
-  font-family: system-ui, -apple-system, 'Segoe UI', sans-serif;
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'SF Pro Display', 'Segoe UI', Roboto, sans-serif;
   color-scheme: dark;
   background: #14161a;
   color: #e8e6e3;
@@ -494,15 +494,15 @@ main {
 
 .chat-composer {
   background: #1b1f27;
-  border: 1px solid #2c313c;
+  border: 1px solid transparent;
   border-radius: 20px;
   padding: 0.55rem 0.6rem 0.5rem 1rem;
   box-shadow: 0 2px 12px rgba(0, 0, 0, 0.28);
   transition: border-color 0.15s ease, box-shadow 0.15s ease;
 }
 .chat-composer:focus-within {
-  border-color: #9aa4b5;
-  box-shadow: 0 0 0 3px rgba(200, 210, 224, 0.16), 0 2px 12px rgba(0, 0, 0, 0.28);
+  border-color: transparent;
+  box-shadow: 0 2px 12px rgba(0, 0, 0, 0.28);
 }
 .chat-composer textarea {
   border: 0;
@@ -615,6 +615,10 @@ input:focus-visible, select:focus-visible, textarea:focus-visible, button:focus-
   outline: none;
   border-color: #9aa4b5;
   box-shadow: 0 0 0 2px rgba(200, 210, 224, 0.22);
+}
+.chat-composer textarea:focus-visible {
+  border-color: transparent;
+  box-shadow: none;
 }
 
 .card {
@@ -1181,4 +1185,15 @@ pre.doc-body {
 @media (prefers-reduced-motion: reduce) {
   .shining-text { animation: none; background: none; color: #9aa4b4; }
   .thinking-spark { animation: none; }
+}
+
+/* BorderBeam only runs while the composer is active */
+.chat-composer-wrap [data-beam],
+.chat-composer-wrap [data-beam-bloom] {
+  transition: opacity 0.25s ease;
+}
+.chat-composer-wrap:not(:focus-within) [data-beam],
+.chat-composer-wrap:not(:focus-within) [data-beam-bloom] {
+  opacity: 0 !important;
+  animation-play-state: paused !important;
 }
