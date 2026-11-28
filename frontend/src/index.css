@@ -1021,3 +1021,8 @@ pre.doc-body {
   color: #f0f1f4;
   border-color: #5c9df5;
 }
+.md-img-blocked {
+  color: #7d8594;
+  font-size: 0.85rem;
+  font-style: italic;
+}
