@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { BorderBeam } from 'border-beam'
+import { DiaTextReveal } from '../components/DiaTextReveal'
 import { api } from '../api/client'
 import { useChat } from '../context/ChatContext'
 import { useRole } from '../context/RoleContext'
@@ -126,7 +127,7 @@ export function AskScreen() {
               <Globe size={190} />
             </div>
             <h1 className="ask-greeting">
-              {daypart}, {firstName}.
+              <DiaTextReveal text={`${daypart}, ${firstName}.`} />
             </h1>
             <p className="ask-sub">Can I help you with anything?</p>
             {queries.length > 0 && (

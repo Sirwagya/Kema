@@ -1,6 +1,7 @@
 import type { Answer, ViewerRole } from '../types'
 import { CitationChip } from './CitationChip'
 import { MarkdownBody } from './MarkdownBody'
+import { DiaSweep } from './DiaTextReveal'
 
 interface Props {
   answer: Answer
@@ -38,9 +39,9 @@ export function AnswerCard({ answer, askedRole }: Props) {
   return (
     <section className="card answer-card">
       {banners}
-      <div className="markdown-body">
+      <DiaSweep className="markdown-body">
         <MarkdownBody content={answer.answer} />
-      </div>
+      </DiaSweep>
       {answer.superseded_note && <p className="superseded-note">{answer.superseded_note}</p>}
       {answer.citations.length > 0 && (
         <div className="sources-section">

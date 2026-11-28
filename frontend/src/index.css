@@ -311,6 +311,12 @@ main {
     radial-gradient(ellipse 44% 46% at 76% 26%, rgba(122, 130, 144, 0.11) 0%, rgba(122, 130, 144, 0) 68%),
     radial-gradient(ellipse 40% 42% at 55% 82%, rgba(196, 203, 214, 0.06) 0%, rgba(196, 203, 214, 0) 70%);
 }
+.dia-sweeping,
+.dia-sweeping * {
+  color: transparent !important;
+  -webkit-text-fill-color: transparent !important;
+}
+
 .velaris-canvas {
   display: block;
   width: 100%;
