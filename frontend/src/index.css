@@ -187,6 +187,7 @@ a { color: #b9c3d0; }
   transition: opacity 0.15s ease, color 0.15s ease;
 }
 .thread-pin svg, .thread-delete svg { width: 14px; height: 14px; }
+.thread-delete { margin-right: 0.55rem; }
 .thread-pin:hover { color: #e8eaef; border-color: transparent; }
 .thread-pin.pinned { opacity: 1; color: #c9d1dd; }
 .thread-row:hover .thread-pin, .thread-row:hover .thread-delete,
