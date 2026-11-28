@@ -45,6 +45,14 @@ Production runs on minimal infrastructure (no Redis, no Kafka):
   VM's security list / firewall.
 - **Frontend: Cloudflare Pages** as a static build.
 
+Before deploying, set these in the VM's `.env` (see `.env.example`):
+
+- `KEMA_DB_PASSWORD` - required by docker-compose; pick a real password, not the dev default.
+- `KEMA_DEMO_AUTH=0` - disables the seeded demo accounts (manager/staff/external,
+  password `kema2026`). They exist for local judging only; on a real deployment
+  they must be off, and any real users should be created with their own
+  usernames and strong passwords (role from the Bearer token is authoritative).
+
 ```bash
 # On the VM (backend + db):
 docker compose up -d db backend

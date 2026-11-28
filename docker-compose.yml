@@ -3,7 +3,7 @@ services:
     image: pgvector/pgvector:pg17
     environment:
       POSTGRES_USER: kema
-      POSTGRES_PASSWORD: kema
+      POSTGRES_PASSWORD: ${KEMA_DB_PASSWORD:?Set KEMA_DB_PASSWORD in .env (see .env.example)}
       POSTGRES_DB: kema
     ports:
       - "5432:5432"
@@ -18,7 +18,7 @@ services:
   backend:
     build: ./backend
     environment:
-      DATABASE_URL: postgresql+psycopg://kema:kema@db:5432/kema
+      DATABASE_URL: postgresql+psycopg://kema:${KEMA_DB_PASSWORD}@db:5432/kema
       ALLOWED_ORIGINS: http://localhost:5173
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       LLM_PROVIDER: ${LLM_PROVIDER:-}

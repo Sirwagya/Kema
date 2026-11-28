@@ -8,6 +8,7 @@ from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.core.security import verify_password
+from app.core.config import get_settings
 from app.db.session import get_db
 from app.schemas import ViewerRole
 
@@ -48,6 +49,11 @@ def login(body: LoginIn, db: Session = Depends(get_db)):
     ).mappings().first()
     if not user or not verify_password(body.password, user["password_hash"]):
         raise HTTPException(status_code=401, detail="Invalid username or password")
+    if not get_settings().demo_auth and user["username"] in ("manager", "staff", "external"):
+        raise HTTPException(
+            status_code=403,
+            detail="Demo accounts are disabled on this deployment (KEMA_DEMO_AUTH=0)",
+        )
 
     db.execute(text("DELETE FROM auth_sessions WHERE expires_at <= now()"))
     token = secrets.token_urlsafe(32)

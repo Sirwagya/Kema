@@ -1,0 +1,13 @@
+# GitGuardian configuration for Kema.
+# The credentials in the ignored paths are INTENTIONAL demo/evaluation
+# material for the hackathon judges, not real production secrets:
+#   - seeded demo logins (manager/staff/external, password "kema2026")
+#     are local dev accounts; set KEMA_DEMO_AUTH=0 to disable them on any
+#     real deployment, and replace them with proper users before go-live.
+#   - local docker-compose Postgres uses KEMA_DB_PASSWORD from .env
+#     (gitignored); .env.example carries only empty placeholders.
+version: 2
+paths-ignore:
+  - frontend/src/screens/LoginScreen.tsx   # demo password shown to judges
+  - backend/tests/test_auth.py             # tests exercise the demo password
+  - backend/app/db/schema.sql              # seeded demo users (dev only)
