@@ -17,8 +17,13 @@ services:
         sync: false
       - key: KEMA_ADMIN_PASSWORD
         sync: false
-      - key: GEMINI_API_KEY
+      - key: GROQ_API_KEY
         sync: false
+      - key: LLM_PROVIDER
+        value: groq
+      # Groq has no embeddings API, so embeddings stay local.
+      - key: EMBEDDING_PROVIDER
+        value: local
       - key: ALLOWED_ORIGINS
         sync: false
   - type: web
