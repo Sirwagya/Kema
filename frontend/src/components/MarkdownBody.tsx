@@ -55,18 +55,14 @@ export function preprocessMarkdown(raw: string): string {
 
 const components: Components = {
   a: ({ href, children }) => {
-    if (href && href.startsWith('/')) {
+    if (href && /^\/(?!\/|\\)/.test(href)) {
       return (
         <Link className="md-link" to={href}>
           {children}
         </Link>
       )
     }
-    return (
-      <a className="md-link" href={href} target="_blank" rel="noreferrer">
-        {children}
-      </a>
-    )
+    return <span className="md-link-blocked">{children}</span>
   },
   h1: ({ children }) => <h3 className="md-heading">{children}</h3>,
   h2: ({ children }) => <h3 className="md-heading">{children}</h3>,
