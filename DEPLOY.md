@@ -50,3 +50,11 @@ Railway runs the two containers as two services from this one repo. The Oracle V
 - Single backend instance on purpose: the answer cache and rate limiter are in-process.
 - Neon free tier scales to zero: the first request after idle can take a few seconds. `/api/livez` never touches the DB, so the platform healthcheck does not restart the container during a cold start.
 - Rotate any key that was ever pasted into chat or committed; set secrets only as platform variables.
+
+## Render (free tier alternative)
+
+`render.yaml` at the repo root defines both services (Docker, free plan). Database stays on Neon: Render's free Postgres expires after 30 days, is 1 GB, and Kema needs pgvector.
+
+1. Render dashboard -> New -> Blueprint -> pick this repo. Fill the prompted values: `DATABASE_URL` (Neon pooled URL), `KEMA_ADMIN_USERNAME`, `KEMA_ADMIN_PASSWORD`, `GEMINI_API_KEY`, `ALLOWED_ORIGINS`, `BACKEND_URL`.
+2. Free services cannot use Render's private network, so set `BACKEND_URL` to the backend's public URL (`https://kema-backend.onrender.com`). nginx then proxies `/api` to it, so the browser stays same-origin and `ALLOWED_ORIGINS` can be the frontend URL.
+3. Free limits: services sleep after 15 minutes idle (about 1 minute cold start; Neon also cold-starts), 750 instance hours a month, filesystem is ephemeral (Kema keeps state in Postgres, so this is fine), single instance.

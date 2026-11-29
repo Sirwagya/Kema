@@ -1,0 +1,35 @@
+# Render Blueprint for Kema. Database is Neon (pgvector); Render Postgres is not used.
+# Secrets (sync: false) are entered in the Render dashboard, never committed.
+services:
+  - type: web
+    name: kema-backend
+    runtime: docker
+    rootDir: backend
+    dockerfilePath: ./Dockerfile
+    plan: free
+    healthCheckPath: /api/livez
+    envVars:
+      - key: DATABASE_URL
+        sync: false
+      - key: KEMA_DEMO_AUTH
+        value: "0"
+      - key: KEMA_ADMIN_USERNAME
+        sync: false
+      - key: KEMA_ADMIN_PASSWORD
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: ALLOWED_ORIGINS
+        sync: false
+  - type: web
+    name: kema-frontend
+    runtime: docker
+    rootDir: frontend
+    dockerfilePath: ./Dockerfile
+    plan: free
+    healthCheckPath: /
+    envVars:
+      # Free web services cannot receive private-network traffic, so nginx
+      # proxies /api to the backend's public https URL.
+      - key: BACKEND_URL
+        sync: false
