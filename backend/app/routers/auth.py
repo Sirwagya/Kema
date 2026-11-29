@@ -1,4 +1,5 @@
 """Session login for the three seeded role accounts."""
+import re
 import secrets
 from datetime import datetime, timedelta, timezone
 
@@ -16,6 +17,15 @@ from app.schemas import ViewerRole
 router = APIRouter(prefix="/api/auth", tags=["auth"])
 
 SESSION_TTL = timedelta(hours=12)
+_DEMO_USERS = ("manager", "staff", "external")
+_BEARER_RE = re.compile(r"^bearer\s+(.+)$", re.I)
+
+
+def _extract_bearer(authorization: str | None) -> str:
+    if not authorization:
+        return ""
+    m = _BEARER_RE.match(authorization.strip())
+    return m.group(1).strip() if m else ""
 
 
 class LoginIn(BaseModel):
@@ -39,7 +49,11 @@ def _session_from_token(db: Session, token: str) -> dict | None:
         """),
         {"t": token},
     ).mappings().first()
-    return dict(row) if row else None
+    if not row:
+        return None
+    if not get_settings().demo_auth and row["username"] in _DEMO_USERS:
+        return None
+    return dict(row)
 
 
 @router.post("/login", response_model=SessionOut, dependencies=[Depends(login_limit)])
@@ -73,7 +87,7 @@ def login(body: LoginIn, db: Session = Depends(get_db)):
 
 @router.get("/me", response_model=SessionOut)
 def me(authorization: str | None = Header(default=None), db: Session = Depends(get_db)):
-    token = (authorization or "").removeprefix("Bearer ").strip()
+    token = _extract_bearer(authorization)
     sess = _session_from_token(db, token) if token else None
     if not sess:
         raise HTTPException(status_code=401, detail="Not signed in")
@@ -82,7 +96,7 @@ def me(authorization: str | None = Header(default=None), db: Session = Depends(g
 
 @router.post("/logout")
 def logout(authorization: str | None = Header(default=None), db: Session = Depends(get_db)):
-    token = (authorization or "").removeprefix("Bearer ").strip()
+    token = _extract_bearer(authorization)
     if token:
         db.execute(text("DELETE FROM auth_sessions WHERE token = :t"), {"t": token})
         db.commit()

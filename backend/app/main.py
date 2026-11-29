@@ -1,4 +1,5 @@
 import logging
+import re
 import time
 from pathlib import Path
 from uuid import uuid4
@@ -41,7 +42,7 @@ log = logging.getLogger("kema.request")
 @app.middleware("http")
 async def request_context(request: Request, call_next):
     """Request id + one structured log line per request + baseline security headers."""
-    rid = request.headers.get("x-request-id", "")[:64] or uuid4().hex[:16]
+    rid = re.sub(r"[^A-Za-z0-9._-]", "", request.headers.get("x-request-id", ""))[:64] or uuid4().hex[:16]
     start = time.perf_counter()
     try:
         response = await call_next(request)

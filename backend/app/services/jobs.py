@@ -6,14 +6,22 @@ an in-memory job registry. Only one ingest runs at a time; clients poll the
 job status endpoint.
 """
 
+import logging
 import threading
 import time
 from uuid import uuid4
 
 from app.core.cache import cache
 
+log = logging.getLogger("kema.ingest")
 _lock = threading.Lock()
 _jobs: dict[str, dict] = {}
+_MAX_JOB_HISTORY = 100
+
+
+def is_ingest_running() -> bool:
+    with _lock:
+        return any(j["status"] == "running" for j in _jobs.values())
 
 
 def _run(job_id: str, payload: bytes) -> None:
@@ -33,9 +41,10 @@ def _run(job_id: str, payload: bytes) -> None:
     except ValueError as e:
         with _lock:
             _jobs[job_id].update(status="error", error=str(e))
-    except Exception as e:  # noqa: BLE001 - surfaced via the job status endpoint
+    except Exception:  # noqa: BLE001 - avoid leaking internal DB/driver errors to HTTP
+        log.exception("ingest job %s failed", job_id)
         with _lock:
-            _jobs[job_id].update(status="error", error=f"ingest failed: {e}")
+            _jobs[job_id].update(status="error", error="ingest failed due to an internal error")
     finally:
         cache.clear()  # health counts and cached lookups are stale after ingest
 
@@ -46,6 +55,11 @@ def start_ingest_job(payload: bytes) -> str:
         running = [j for j in _jobs.values() if j["status"] == "running"]
         if running:
             raise RuntimeError("an ingest job is already running")
+        while len(_jobs) >= _MAX_JOB_HISTORY:
+            oldest = next((jid for jid, j in _jobs.items() if j["status"] != "running"), None)
+            if oldest is None:
+                break
+            del _jobs[oldest]
         job_id = f"job_{uuid4().hex[:12]}"
         _jobs[job_id] = {
             "status": "running",

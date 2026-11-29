@@ -9,8 +9,16 @@ Usage:
 import io
 import re
 import sys
+import zipfile
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
+
+MAX_XLSX_BYTES = 10 * 1024 * 1024
+MAX_ZIP_ENTRIES = 250
+MAX_ZIP_ENTRY_BYTES = 25 * 1024 * 1024
+MAX_ZIP_TOTAL_BYTES = 50 * 1024 * 1024
+MAX_SHEET_COLS = 64
+MAX_SHEET_ROWS = 25_000
 
 import openpyxl
 from sqlalchemy import text
@@ -74,45 +82,96 @@ def _coerce(v: object) -> object:
     return v
 
 
+def validate_xlsx_archive(payload: bytes) -> None:
+    """Reject oversized uploads, ZIP decompression bombs, and XML DTD/entity declarations."""
+    if len(payload) > MAX_XLSX_BYTES:
+        raise ValueError(f"xlsx payload exceeds {MAX_XLSX_BYTES} byte limit")
+    try:
+        zf = zipfile.ZipFile(io.BytesIO(payload))
+    except zipfile.BadZipFile as exc:
+        raise ValueError("invalid xlsx archive") from exc
+    with zf:
+        infos = zf.infolist()
+        if len(infos) > MAX_ZIP_ENTRIES:
+            raise ValueError(f"xlsx archive has too many entries ({len(infos)} > {MAX_ZIP_ENTRIES})")
+        total_uncompressed = 0
+        for info in infos:
+            if info.file_size > MAX_ZIP_ENTRY_BYTES:
+                raise ValueError(f"xlsx entry {info.filename} exceeds uncompressed size limit")
+            total_uncompressed += info.file_size
+            if total_uncompressed > MAX_ZIP_TOTAL_BYTES:
+                raise ValueError("xlsx archive uncompressed size exceeds limit")
+            if info.filename.lower().endswith((".xml", ".rels")):
+                read_bytes = 0
+                tail = b""
+                with zf.open(info, "r") as member:
+                    while True:
+                        chunk = member.read(65536)
+                        if not chunk:
+                            break
+                        read_bytes += len(chunk)
+                        if read_bytes > MAX_ZIP_ENTRY_BYTES:
+                            raise ValueError(f"xlsx entry {info.filename} exceeds uncompressed size limit")
+                        probe = (tail + chunk).lower()
+                        if b"<!doctype" in probe or b"<!entity" in probe:
+                            raise ValueError("XML entity declarations are not permitted in xlsx")
+                        tail = chunk[-16:]
+
+
 def ingest_xlsx(db: Session, payload: bytes, add_fixtures: bool = True) -> dict[str, int]:
-    wb = openpyxl.load_workbook(io.BytesIO(payload), data_only=True)
-    available = set(wb.sheetnames)
-    missing = [s for s in INSERT_ORDER if s not in available]
-    if missing:
-        raise ValueError(f"missing sheets in xlsx: {missing}")
+    validate_xlsx_archive(payload)
+    try:
+        wb = openpyxl.load_workbook(io.BytesIO(payload), read_only=True, data_only=True)
+    except (OSError, KeyError, zipfile.BadZipFile) as exc:
+        raise ValueError(f"invalid xlsx workbook: {exc}") from exc
+    try:
+        available = set(wb.sheetnames)
+        missing = [s for s in INSERT_ORDER if s not in available]
+        if missing:
+            raise ValueError(f"missing sheets in xlsx: {missing}")
+
+        parsed_sheets: dict[str, list[dict]] = {}
+        for sheet in INSERT_ORDER:
+            table, cols = SHEETS[sheet]
+            ws = wb[sheet]
+            row_iter = ws.iter_rows(max_row=MAX_SHEET_ROWS + 1, max_col=MAX_SHEET_COLS, values_only=True)
+            header_row = next(row_iter, None)
+            if header_row is None:
+                raise ValueError(f"sheet {sheet}: missing header row")
+            headers = [str(v).strip() if v is not None else "" for v in header_row]
+            col_idx = {c: headers.index(c) for c in cols if c in headers}
+            if len(col_idx) != len(cols):
+                found = set(headers)
+                raise ValueError(f"sheet {sheet}: columns {sorted(set(cols) - found)} not found in {sorted(found)}")
+
+            rows: list[dict] = []
+            for row_num, row in enumerate(row_iter, start=2):
+                if row_num > MAX_SHEET_ROWS:
+                    raise ValueError(f"sheet {sheet}: exceeds {MAX_SHEET_ROWS} row limit")
+                if all(v is None for v in row):
+                    continue
+                rows.append({f"v{i}": _coerce(v) for i, v in enumerate(
+                    (row[col_idx[c]] if col_idx[c] < len(row) else None for c in cols)
+                )})  # blanks = unknown (README convention), incl. FK columns
+            if sheet == "Access_Rules":
+                # Parse allowed_visibility to text[]: "None" -> {}, "Internal; Restricted" -> array.
+                for r in rows:
+                    raw = r["v1"]
+                    r["v1"] = [] if raw is None or str(raw).strip().lower() == "none" else [
+                        p.strip() for p in str(raw).split(";") if p.strip()
+                    ]
+            parsed_sheets[sheet] = rows
+    finally:
+        wb.close()
 
     counts: dict[str, int] = {}
-    # Timestamp columns need no casting: psycopg adapts datetimes natively and
-    # openpyxl already returns them as datetime/date objects.
-
-    # Wipe all dataset tables (plus derived chunks) in one statement: FKs make
-    # per-table truncation impossible, and one reload is one atomic swap.
+    # Wipe all dataset tables (plus derived chunks) only after full validation succeeds.
     tables = ", ".join(SHEETS[s][0] for s in INSERT_ORDER)
     db.execute(text(f"TRUNCATE {tables}, chunks RESTART IDENTITY CASCADE"))
 
     for sheet in INSERT_ORDER:
         table, cols = SHEETS[sheet]
-        ws = wb[sheet]
-        headers = [str(c.value).strip() if c.value is not None else "" for c in ws[1]]
-        col_idx = {c: headers.index(c) for c in cols if c in headers}
-        if len(col_idx) != len(cols):
-            found = set(headers)
-            raise ValueError(f"sheet {sheet}: columns {sorted(set(cols) - found)} not found in {sorted(found)}")
-
-        rows = []
-        for row in ws.iter_rows(min_row=2, values_only=True):
-            if all(v is None for v in row):
-                continue
-            rows.append({f"v{i}": _coerce(v) for i, v in enumerate(
-                (row[col_idx[c]] for c in cols)
-            )})  # blanks = unknown (README convention), incl. FK columns
-        if sheet == "Access_Rules":
-            # Parse allowed_visibility to text[]: "None" -> {}, "Internal; Restricted" -> array.
-            for r in rows:
-                raw = r["v1"]
-                r["v1"] = [] if raw is None or str(raw).strip().lower() == "none" else [
-                    p.strip() for p in str(raw).split(";") if p.strip()
-                ]
+        rows = parsed_sheets[sheet]
         if rows:
             placeholders = ", ".join(f":v{i}" for i in range(len(cols)))
             col_list = ", ".join(cols)

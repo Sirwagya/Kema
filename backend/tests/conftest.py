@@ -1,6 +1,15 @@
 import pytest
 
+from app.core.config import get_settings
 from app.core.ratelimit import limiter
+
+
+@pytest.fixture(autouse=True)
+def _enable_demo_auth_for_tests(monkeypatch):
+    monkeypatch.setenv("KEMA_DEMO_AUTH", "1")
+    get_settings.cache_clear()
+    yield
+    get_settings.cache_clear()
 
 
 @pytest.fixture(autouse=True)

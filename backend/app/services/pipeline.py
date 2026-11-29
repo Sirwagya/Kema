@@ -423,19 +423,43 @@ def _infer_project_from_history(
 ) -> str | None:
     if not history:
         return None
+    vis = set(policy.allowed_visibility(db, viewer_role))
+    if not vis:
+        return None
     window, _ = _history_window(history)
     for turn in reversed(window):
         pid = resolve_project(db, turn.content, viewer_role)
         if pid is not None:
             return pid
-        for cid in [*turn.cited_ids, *_extract_ids(turn.content)]:
-            doc = db.get(Document, cid)
-            if doc is not None and doc.project_id:
-                return doc.project_id
-            meeting = db.get(Meeting, cid)
-            if meeting is not None and meeting.project_id:
-                return meeting.project_id
+        candidate_ids = list(dict.fromkeys([*turn.cited_ids[:20], *_extract_ids(turn.content[:400])]))[:20]
+        if not candidate_ids:
+            continue
+        doc_pid = db.execute(
+            text("""
+                SELECT project_id FROM documents
+                WHERE doc_id = ANY(:ids)
+                  AND project_id IS NOT NULL
+                  AND role_can_read_doc(:role, doc_id, visibility)
+                LIMIT 1
+            """),
+            {"ids": candidate_ids, "role": viewer_role},
+        ).scalar()
+        if doc_pid:
+            return str(doc_pid)
+        meeting_pid = db.execute(
+            text("""
+                SELECT project_id FROM meetings
+                WHERE meeting_id = ANY(:ids)
+                  AND project_id IS NOT NULL
+                  AND visibility = ANY(:vis)
+                LIMIT 1
+            """),
+            {"ids": candidate_ids, "vis": list(vis)},
+        ).scalar()
+        if meeting_pid:
+            return str(meeting_pid)
     return None
+
 
 def _format_history_for_prompt(history: list[ConversationTurn] | None) -> str:
     window, omitted = _history_window(history)
@@ -446,7 +470,11 @@ def _format_history_for_prompt(history: list[ConversationTurn] | None) -> str:
         lines.append(f"- ...({omitted} earlier turn(s) omitted)")
     for turn in window:
         snippet = guardrails.sanitize_evidence(" ".join(turn.content.split())[:400])
-        cites = f" [cites: {', '.join(turn.cited_ids)}]" if turn.cited_ids else ""
+        safe_cites = [
+            guardrails.sanitize_evidence(" ".join(str(cid).split())[:32])
+            for cid in turn.cited_ids[:20]
+        ]
+        cites = f" [cites: {', '.join(safe_cites)}]" if safe_cites else ""
         lines.append(f"- {turn.role}{cites}: {snippet}")
     return "\n".join(lines)
 
@@ -579,6 +607,7 @@ def _answer_greeting(
                 f"- *\"What happened as of a specific date (e.g., 2026-08-06)?\"*"
             )
 
+    answer_text = guardrails.sanitize_output_links(answer_text)
     if guardrails.find_restricted_leaks(db, req.viewer_role, answer_text):
         return _persist_and_respond(
             db, req, as_of, MSG_NO_ACCESS, [], start, refused=True, flagged_input=flagged_input
@@ -940,6 +969,7 @@ def _finalize_with_output_guardrails(
     flagged_context: bool = False,
 ) -> QueryResponse:
     """Step 9: verify zero Restricted leaks and validate every cited ID against RBAC."""
+    answer_text = guardrails.sanitize_output_links(answer_text)
     leaks = guardrails.find_restricted_leaks(db, req.viewer_role, answer_text)
     if leaks:
         return _persist_and_respond(
