@@ -12,16 +12,16 @@ Visibility = Literal["Internal", "Restricted"]
 
 class ConversationTurn(BaseModel):
     role: Literal["user", "assistant"]
-    content: str
-    cited_ids: list[str] = []
+    content: str = Field(..., max_length=8000)
+    cited_ids: list[str] = Field(default_factory=list, max_length=25)
 
 
 class QueryRequest(BaseModel):
-    question: str
-    viewer_role: ViewerRole
+    question: str = Field(..., max_length=4000)
+    viewer_role: ViewerRole = "External"
     as_of: datetime | None = None  # defaults to now server-side; inclusive comparisons
-    thread_id: str | None = None
-    history: list[ConversationTurn] = []
+    thread_id: str | None = Field(default=None, max_length=64)
+    history: list[ConversationTurn] = Field(default_factory=list, max_length=50)
 
     @field_validator("question")
     @classmethod

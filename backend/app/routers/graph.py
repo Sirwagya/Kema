@@ -115,6 +115,17 @@ def graph(
         ).mappings()
     ]
 
+    # Never expose Restricted doc_id references on visible tasks or edges.
+    for n in nodes:
+        if n.get("kind") == "task" and n.get("source_doc") and n["source_doc"] not in visible_doc_ids:
+            n["source_doc"] = None
+
+    edges = [
+        e for e in edges
+        if not (e["kind"] == "supersedes" and (e["src"] not in visible_doc_ids or e["dst"] not in visible_doc_ids))
+        and not (e["kind"] == "source_doc" and e["src"] not in visible_doc_ids)
+    ]
+
     if proj_row:
         for eid in entity_ids:
             edges.append({"kind": "belongs_to", "src": project_id, "dst": eid})

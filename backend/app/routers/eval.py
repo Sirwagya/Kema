@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from app.core.ratelimit import query_limit
 from app.db.session import get_db, resolve_optional_viewer_role
 from app.schemas import EvalReportOut, EvalResultOut, QueryRequest, QueryResponse, ViewerRole
 from app.services import guardrails
@@ -13,6 +14,7 @@ from app.services.pipeline import run_pipeline
 from app.services.policy import allowed_visibility
 
 router = APIRouter(prefix="/api/eval", tags=["eval"])
+_ROLE_RANK = {"External": 0, "Staff": 1, "Manager": 2}
 
 _V2_PATTERN = re.compile(
     r"^Final revision:\s*.+?\s+is\s+(.+?),\s*replacing\s+.+?;\s*reason:\s*(.+?)\.?$",
@@ -188,16 +190,59 @@ def evaluate_practice_queries(db: Session, llm) -> EvalReportOut:
     return report.model_copy(update={"run_id": run_id})
 
 
-@router.post("/run", response_model=EvalReportOut)
+def _redact_report_for_role(db: Session, report: EvalReportOut, viewer_role: ViewerRole) -> EvalReportOut:
+    if viewer_role == "Manager":
+        return report
+    caller_rank = _ROLE_RANK.get(viewer_role, 0)
+    vis = set(allowed_visibility(db, viewer_role))
+    pq_roles = dict(db.execute(text("SELECT query_id, viewer_role FROM practice_queries")).all())
+    redacted_results: list[EvalResultOut] = []
+    for r in report.results:
+        pq_role = pq_roles.get(r.query_id, "Manager")
+        outranks = _ROLE_RANK.get(pq_role, 2) > caller_rank
+        bad_cite = any(c.visibility not in vis for c in r.got.citations)
+        probe_text = " ".join(
+            x for x in (r.question, r.got.answer, r.expected_value, r.expected_reason, r.expected_doc) if x
+        )
+        leaked = bool(guardrails.find_restricted_leaks(db, viewer_role, probe_text))
+        if outranks or bad_cite or leaked:
+            redacted_results.append(
+                EvalResultOut(
+                    query_id=r.query_id,
+                    question="",
+                    expected=r.expected,
+                    passed=r.passed,
+                    got=r.got.model_copy(
+                        update={
+                            "answer": "[Redacted — higher role required]",
+                            "citations": [],
+                            "superseded_note": None,
+                        }
+                    ),
+                    notes="redacted for current role",
+                    expected_doc=None,
+                    expected_meeting=None,
+                    expected_value=None,
+                    expected_reason=None,
+                    checks=r.checks,
+                )
+            )
+        else:
+            redacted_results.append(r)
+    return report.model_copy(update={"results": redacted_results})
+
+
+@router.post("/run", response_model=EvalReportOut, dependencies=[Depends(query_limit)])
 def run_eval(
-    _role: ViewerRole = Depends(resolve_optional_viewer_role),
+    role: ViewerRole = Depends(resolve_optional_viewer_role),
     db: Session = Depends(get_db),
 ) -> EvalReportOut:
     try:
         llm = get_llm()
     except LlmError:
         llm = None  # extractive local mode keeps evals deterministic offline
-    return evaluate_practice_queries(db, llm)
+    report = evaluate_practice_queries(db, llm)
+    return _redact_report_for_role(db, report, role)
 
 
 @router.get("/runs")
@@ -217,7 +262,7 @@ def list_runs(
 @router.get("/runs/{run_id}", response_model=EvalReportOut)
 def get_run(
     run_id: int,
-    _role: ViewerRole = Depends(resolve_optional_viewer_role),
+    role: ViewerRole = Depends(resolve_optional_viewer_role),
     db: Session = Depends(get_db),
 ) -> EvalReportOut:
     row = db.execute(
@@ -226,10 +271,11 @@ def get_run(
     ).first()
     if row is None:
         raise HTTPException(status_code=404, detail="not found")
-    return EvalReportOut(
+    report = EvalReportOut(
         run_id=row[0],
         ran_at=row[1],
         passed_count=row[2],
         total=row[3],
         results=[EvalResultOut.model_validate(r) for r in row[4]],
     )
+    return _redact_report_for_role(db, report, role)

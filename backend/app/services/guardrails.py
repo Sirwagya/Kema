@@ -35,10 +35,27 @@ def screen_context(texts: list[str]) -> bool:
     return any(p.search(t) for t in texts if t for p in INJECTION_PATTERNS)
 
 
+_EVIDENCE_TAG_RE = re.compile(r"\[(/?)evidence", re.I)
+_MD_IMAGE_RE = re.compile(r"!\[[^\]]*\]\([^)]*\)")
+_MD_UNSAFE_LINK_RE = re.compile(
+    r"\[([^\]]+)\]\(\s*(?:https?:|//|javascript:|data:|vbscript:)[^)]*\)",
+    re.I,
+)
+_BARE_URL_RE = re.compile(r"https?://[^\s<>)\]]+", re.I)
+
+
 def sanitize_evidence(raw_text: str) -> str:
     """Escape delimiter markers so untrusted record text cannot break out of evidence tags."""
-    cleaned = raw_text.replace("[EVIDENCE", "(EVIDENCE").replace("[/EVIDENCE", "(/EVIDENCE")
+    cleaned = _EVIDENCE_TAG_RE.sub(lambda m: f"({m.group(1)}EVIDENCE", raw_text)
     return cleaned.replace("<|", "‹|").replace("|>", "|›")
+
+
+def sanitize_output_links(answer_text: str) -> str:
+    """Strip remote images, external/executable Markdown links, and bare external URLs."""
+    text_out = _MD_IMAGE_RE.sub("[image omitted]", answer_text)
+    text_out = _MD_UNSAFE_LINK_RE.sub(r"\1", text_out)
+    text_out = _BARE_URL_RE.sub("[external URL omitted]", text_out)
+    return text_out
 
 
 def check_citations(
@@ -68,7 +85,9 @@ def check_citations(
 
 def find_restricted_leaks(db: Session, viewer_role: str, answer_text: str) -> list[str]:
     """Detect Restricted record IDs or Restricted-only project names leaked to non-Manager roles."""
-    candidate_ids = list(dict.fromkeys(re.findall(r"\b([DMTN]\d{3}|FIXTURE\d+)\b", answer_text)))
+    candidate_ids = list(
+        dict.fromkeys(c.upper() for c in re.findall(r"\b([DMTN]\d{3}|FIXTURE\d+)\b", answer_text, re.I))
+    )
     rows = db.execute(
         text("SELECT unnest(find_restricted_leaks_sql(:role, :ids, :low))"),
         {"role": viewer_role, "ids": candidate_ids, "low": answer_text.lower()},

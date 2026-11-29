@@ -41,7 +41,12 @@ def list_documents(
     search_pat = f"%{q.strip()}%" if q and q.strip() else None
     rows = db.execute(
         text("""
-            SELECT d.* FROM documents d
+            SELECT d.doc_id, d.project_id, d.title, d.status, d.timestamp, d.author_id, d.visibility,
+                   CASE WHEN p_doc.doc_id IS NOT NULL AND role_can_read_doc(:role, p_doc.doc_id, p_doc.visibility)
+                        THEN d.supersedes_doc ELSE NULL END AS supersedes_doc,
+                   d.body
+            FROM documents d
+            LEFT JOIN documents p_doc ON p_doc.doc_id = d.supersedes_doc
             WHERE role_can_read_doc(:role, d.doc_id, d.visibility)
               AND (CAST(:project_id AS text) IS NULL OR d.project_id = :project_id)
               AND (CAST(:status AS text) IS NULL OR d.status = :status)
@@ -70,7 +75,12 @@ def _visible_doc(db: Session, doc_id: str, viewer_role: str) -> dict | None:
     # 404 (not 403) for out-of-role docs: no existence hints.
     row = db.execute(
         text("""
-            SELECT d.* FROM documents d
+            SELECT d.doc_id, d.project_id, d.title, d.status, d.timestamp, d.author_id, d.visibility,
+                   CASE WHEN p_doc.doc_id IS NOT NULL AND role_can_read_doc(:role, p_doc.doc_id, p_doc.visibility)
+                        THEN d.supersedes_doc ELSE NULL END AS supersedes_doc,
+                   d.body
+            FROM documents d
+            LEFT JOIN documents p_doc ON p_doc.doc_id = d.supersedes_doc
             WHERE d.doc_id = :doc_id AND role_can_read_doc(:role, d.doc_id, d.visibility)
         """),
         {"role": viewer_role, "doc_id": doc_id},
@@ -92,7 +102,12 @@ def get_document(
     project_docs_rows = list(
         db.execute(
             text("""
-                SELECT d.* FROM documents d
+                SELECT d.doc_id, d.project_id, d.title, d.status, d.timestamp, d.author_id, d.visibility,
+                       CASE WHEN p_doc.doc_id IS NOT NULL AND role_can_read_doc(:role, p_doc.doc_id, p_doc.visibility)
+                            THEN d.supersedes_doc ELSE NULL END AS supersedes_doc,
+                       d.body
+                FROM documents d
+                LEFT JOIN documents p_doc ON p_doc.doc_id = d.supersedes_doc
                 WHERE d.project_id = :project_id AND role_can_read_doc(:role, d.doc_id, d.visibility)
                 ORDER BY d.timestamp ASC
             """),
@@ -196,7 +211,7 @@ def update_document(
     if audit:
         db.execute(
             text("INSERT INTO document_audit (doc_id, actor, actor_role, changes) VALUES (:d, :a, :r, CAST(:c AS jsonb))"),
-            {"d": doc_id, "a": current_actor(authorization), "r": manager, "c": json.dumps(audit)},
+            {"d": doc_id, "a": current_actor(authorization, db), "r": manager, "c": json.dumps(audit)},
         )
 
     db.query(Chunk).filter(Chunk.source_table == "documents", Chunk.source_id == doc_id).delete()
