@@ -34,6 +34,13 @@ EXPECTED_COUNTS = {
 }
 
 
+@router.get("/livez")
+def livez() -> dict[str, str]:
+    """Process liveness for platform healthchecks. Deliberately skips the
+    database so a Neon cold start never gets the container restarted."""
+    return {"status": "ok"}
+
+
 @router.get("/health", response_model=HealthOut)
 def health(response: Response, db: Session = Depends(get_db)) -> HealthOut:
     # Row counts change only on ingest (which clears the cache), so a short

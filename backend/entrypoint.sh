@@ -1,6 +1,6 @@
 #!/bin/sh
 set -e
-python - <<'EOF'
+python - <<'PY'
 from app.db.session import engine
 
 schema = open("app/db/schema.sql").read()
@@ -8,5 +8,7 @@ with engine.begin() as conn:
     # exec_driver_sql: the schema file is multi-statement, which text() rejects.
     conn.exec_driver_sql(schema)
 print("schema applied")
-EOF
-exec uvicorn app.main:app --host 0.0.0.0 --port 8000
+PY
+# One worker on purpose: the answer cache and rate limiter are in-process.
+# PORT is injected by Railway/Render/Fly; HOST=:: serves Railway private networking (IPv6).
+exec uvicorn app.main:app --host "${HOST:-0.0.0.0}" --port "${PORT:-8000}" --proxy-headers --forwarded-allow-ips "*"

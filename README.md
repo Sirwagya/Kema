@@ -38,6 +38,8 @@ npm run dev                                 # http://localhost:5173
 
 ## Deploying
 
+Step-by-step production runbook (Neon + Railway, env var list, first login): see [DEPLOY.md](DEPLOY.md). The notes below describe the Oracle VM + Cloudflare Pages alternative.
+
 Production runs on minimal infrastructure (no Redis, no Kafka):
 
 - **Database: Neon serverless Postgres.** pgvector is supported; the backend

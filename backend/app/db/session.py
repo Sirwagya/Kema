@@ -7,7 +7,17 @@ from sqlalchemy.orm import Session, sessionmaker
 from app.core.config import get_settings
 from app.schemas import ViewerRole
 
-engine = create_engine(get_settings().database_url, pool_pre_ping=True)
+# prepare_threshold=None: Neon's pooled endpoint is PgBouncer in transaction
+# mode, which breaks psycopg's automatic server-side prepared statements.
+# pool_recycle/pre_ping: Neon scales to zero and drops idle connections.
+engine = create_engine(
+    get_settings().database_url,
+    pool_pre_ping=True,
+    pool_recycle=300,
+    pool_size=5,
+    max_overflow=5,
+    connect_args={"prepare_threshold": None},
+)
 SessionLocal = sessionmaker(bind=engine, autoflush=False, expire_on_commit=False)
 
 
