@@ -7,7 +7,7 @@ the configured provider with automatic fallback to LocalHashEmbedder on error.
 
 import re
 
-from sqlalchemy import text as sql_text
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
@@ -50,13 +50,14 @@ def _embed_with_fallback(texts: list[str]) -> list[list[float]]:
         return LocalHashEmbedder(dim=get_settings().embedding_dim).embed_batch(texts)
 
 
-def rebuild_chunks(db: Session, embed, commit: bool = True) -> int:
-    """Wipe and rebuild the chunks table. `embed(texts) -> vectors` batches."""
-    db.execute(sql_text("TRUNCATE chunks RESTART IDENTITY"))
-
+def index_new_sources(db: Session, added_ids: dict[str, set[str]], embed) -> int:
+    """Index newly imported sources in the caller's transaction."""
     records: list[dict] = []
     for table, model, id_col, body_col in SOURCES:
-        for row in db.query(model).all():
+        if not added_ids.get(table):
+            continue
+        sources = select(model).where(getattr(model, id_col).in_(added_ids[table]))
+        for row in db.scalars(sources):
             body = getattr(row, body_col)
             parts = chunk_body(body)
             if not parts:
@@ -75,10 +76,6 @@ def rebuild_chunks(db: Session, embed, commit: bool = True) -> int:
 
     if records:
         vectors = embed([r["body"] for r in records])
-        for r, vec in zip(records, vectors):
+        for r, vec in zip(records, vectors, strict=True):
             db.add(Chunk(embedding=vec, **r))
-    if commit:
-        db.commit()
-    else:
-        db.flush()
     return len(records)

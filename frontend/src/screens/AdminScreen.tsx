@@ -35,8 +35,9 @@ export function AdminScreen() {
         await new Promise((r) => setTimeout(r, 1500))
         const status = await api.ingestJob(job.job_id, viewerRole)
         if (status.status === 'done') {
-          const total = Object.values(status.row_counts ?? {}).reduce((a, b) => a + b, 0)
-          setMessage(`Ingested successfully (${total} total rows/chunks)`)
+          const { chunks = 0, ...counts } = status.row_counts ?? {}
+          const total = Object.values(counts).reduce((a, b) => a + b, 0)
+          setMessage(total === 0 ? 'No new rows to import.' : `Added ${total} new rows and indexed ${chunks} chunks.`)
           break
         }
         if (status.status === 'error') {
@@ -93,12 +94,17 @@ export function AdminScreen() {
 
       <section className="card">
         <strong>Dataset Ingest (.xlsx)</strong>
+        <p className="muted">Uploads add new records. If an existing ID has different data, the whole upload is rejected.</p>
         <div className="toolbar" style={{ marginTop: '0.6rem', marginBottom: 0 }}>
           <input
             type="file"
             accept=".xlsx"
             disabled={ingesting}
-            onChange={(e) => e.target.files?.[0] && void upload(e.target.files[0])}
+            onChange={(e) => {
+              const file = e.currentTarget.files?.[0]
+              e.currentTarget.value = ''
+              if (file) void upload(file)
+            }}
           />
           {message && <span className="muted">{message}</span>}
         </div>

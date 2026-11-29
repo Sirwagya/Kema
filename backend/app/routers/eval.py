@@ -94,7 +94,7 @@ def _expected_behaviour(db: Session, query_id: str) -> dict:
 
 
 def evaluate_practice_queries(db: Session, llm) -> EvalReportOut:
-    """Execute all 14 practice queries against mechanical ground truth and persist the report."""
+    """Execute the imported practice queries against ground truth and persist the report."""
     rows = list(
         db.execute(
             text("""

@@ -139,6 +139,8 @@ python scripts/run_eval.py        # or POST /api/eval/run
 
 `GET /api/health` must report 30 people / 20 projects / 100 documents (+1 injection fixture) / 500 messages / 50 tasks / 20 meetings / 14 practice queries / 3 access rules, embedding coverage 1.0.
 
+Dataset imports add new records to the current corpus. Identical rows are skipped. If an existing ID has different data, the import fails and rolls back any new rows from that workbook.
+
 ## API
 
 All endpoints are under `/api` and, except `livez`, `login`, and `health`, require a Bearer session. Role comes from the session token, never from the client.

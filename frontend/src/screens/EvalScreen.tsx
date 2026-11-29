@@ -4,7 +4,6 @@ import { useRole } from '../context/RoleContext'
 import { CitationChip } from '../components/CitationChip'
 import type { EvalReport, EvalRunSummary } from '../types'
 
-// Reads like a test report: the 14/14 chip should land in two seconds.
 function percentile(sorted: number[], p: number): number {
   if (sorted.length === 0) return 0
   const idx = Math.min(sorted.length - 1, Math.ceil((p / 100) * sorted.length) - 1)
@@ -61,7 +60,7 @@ export function EvalScreen() {
       <h1>Eval Dashboard</h1>
       <div className="toolbar">
         <button type="button" className="primary" onClick={() => void run()} disabled={running}>
-          {running ? 'Running 14 queries…' : 'Run all 14 practice queries'}
+          {running ? 'Running practice queries…' : 'Run all practice queries'}
         </button>
         {report && (
           <span className={`score-chip ${report.passed_count === report.total ? '' : 'partial'}`}>
