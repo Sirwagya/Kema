@@ -75,7 +75,7 @@ export function LoginScreen() {
           <form className="login-form" onSubmit={(e) => void submit(e)}>
             <h1 id="login-title">Sign in to Kema</h1>
             <label className="login-field">
-              ID
+              Username
               <input
                 name="username"
                 value={username}
