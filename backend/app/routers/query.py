@@ -1,13 +1,13 @@
 import json
 from uuid import uuid4
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, Header, HTTPException, Query
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
 from app.core.ratelimit import query_limit
-from app.db.session import get_db
-from app.schemas import ConversationTurn, QueryRequest, QueryResponse
+from app.db.session import get_db, resolve_query_role
+from app.schemas import ConversationTurn, QueryRequest, QueryResponse, ViewerRole
 from app.services.llm import LlmError, get_llm
 from app.services.pipeline import run_pipeline
 
@@ -22,7 +22,22 @@ def _derive_title(question: str) -> str:
 
 
 @router.post("/query", response_model=QueryResponse, dependencies=[Depends(query_limit)])
-def query(req: QueryRequest, db: Session = Depends(get_db)) -> QueryResponse:
+def query(
+    req: QueryRequest,
+    viewer_role: ViewerRole | None = Query(default=None),
+    x_viewer_role: ViewerRole | None = Header(default=None),
+    authorization: str | None = Header(default=None),
+    db: Session = Depends(get_db),
+) -> QueryResponse:
+    effective_role = resolve_query_role(
+        req.viewer_role,
+        "viewer_role" in req.model_fields_set,
+        viewer_role,
+        x_viewer_role,
+        authorization,
+        db,
+    )
+    req = req.model_copy(update={"viewer_role": effective_role})
     if req.thread_id and req.thread_id != "new":
         exists = db.execute(
             text("SELECT thread_id FROM chat_threads WHERE thread_id = :tid AND viewer_role = :role"),

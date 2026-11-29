@@ -29,9 +29,17 @@ class Settings(BaseSettings):
     llm_model: str = ""
     embedding_model: str = ""
     embedding_dim: int = 1536
-    # Seeded demo accounts (manager/staff/external). Set KEMA_DEMO_AUTH=0
-    # on any real deployment so those logins stop working.
-    demo_auth: bool = Field(default=True, alias="KEMA_DEMO_AUTH")
+    # Seeded demo accounts (manager/staff/external) + header/query role fallback
+    # in dev/test mode. Defaults to False (fail-closed); set KEMA_DEMO_AUTH=1
+    # explicitly for local demo/dev runs.
+    demo_auth: bool = Field(default=False, alias="KEMA_DEMO_AUTH")
+
+    @field_validator("demo_auth", mode="before")
+    @classmethod
+    def _empty_bool_false(cls, v: object) -> object:
+        if v is None or (isinstance(v, str) and not v.strip()):
+            return False
+        return v
 
     # Optional first-boot Manager account (the only way to sign in once the
     # seeded demo accounts are disabled). Created if missing; never overwritten.
