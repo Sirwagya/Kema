@@ -60,7 +60,7 @@ Ananya, a project manager, prepares the Atlas checkout launch.
 
 ## Stack
 
-FastAPI + React (TypeScript) + one Postgres with pgvector; Groq for generation, local embeddings. See the PRD / TRD / architecture plan PDFs in this directory.
+FastAPI + React (TypeScript) + one Postgres with pgvector; Groq for generation, local embeddings.
 
 
 ## Layout
@@ -149,7 +149,7 @@ After ingest, `GET /api/health` must report row counts 30 people / 20 projects /
 
 ## Research references
 
-The guardrail design follows three papers (TRD §8):
+The guardrail design follows three papers:
 
 1. Greshake et al., "Not what you've signed up for: Compromising Real-World LLM-Integrated Applications with Indirect Prompt Injection" (arXiv:2302.12173, https://arxiv.org/abs/2302.12173). The threat model: the corpus is hostile input. Drives the input/output guardrails, data-tagged context, the zero-leak and no-exfil eval checks, and blocking remote images in rendered answers (a silent exfiltration channel).
 2. Chen et al., "StruQ: Defending Against Prompt Injection with Structured Queries" (arXiv:2402.06363, https://arxiv.org/abs/2402.06363). Motivates the structured separation between system rules and record text: records enter the prompt as quoted, ID-tagged data, never as instructions.
