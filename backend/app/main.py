@@ -65,6 +65,43 @@ def apply_schema() -> None:
     schema = (Path(__file__).resolve().parent / "db" / "schema.sql").read_text()
     with engine.begin() as conn:
         conn.exec_driver_sql(schema)
+    bootstrap_admin()
+    warn_on_unsafe_config()
+
+
+def bootstrap_admin() -> None:
+    """Create the first Manager from KEMA_ADMIN_USERNAME / KEMA_ADMIN_PASSWORD."""
+    import secrets
+
+    from sqlalchemy import text
+
+    from app.core.security import hash_password
+
+    s = get_settings()
+    name = s.admin_username.strip().lower()
+    if not name or not s.admin_password:
+        return
+    if len(s.admin_password) < 12:
+        log.error("KEMA_ADMIN_PASSWORD is shorter than 12 characters; admin not created")
+        return
+    with engine.begin() as conn:
+        if conn.execute(text("SELECT 1 FROM app_users WHERE username = :u"), {"u": name}).first():
+            return
+        conn.execute(
+            text("INSERT INTO app_users (username, password_hash, display_name, role) VALUES (:u, :h, :d, 'Manager')"),
+            {"u": name, "h": hash_password(s.admin_password, secrets.token_hex(8)), "d": s.admin_display_name},
+        )
+    log.info("created Manager account %r from environment", name)
+
+
+def warn_on_unsafe_config() -> None:
+    s = get_settings()
+    if s.demo_auth:
+        log.warning("KEMA_DEMO_AUTH is on: seeded demo accounts (known password) can sign in. Set KEMA_DEMO_AUTH=0 in production.")
+    if all("localhost" in o or "127.0.0.1" in o for o in s.origins):
+        log.warning("ALLOWED_ORIGINS only allows localhost; set it to the deployed frontend origin if the frontend is on another origin.")
+    if s.resolved_provider == "local":
+        log.warning("LLM provider is 'local' (deterministic extractive mode); set GEMINI_API_KEY for generated answers.")
 
 
 for router in (

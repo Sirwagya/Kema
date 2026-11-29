@@ -27,8 +27,13 @@ services:
     build: ./backend
     environment:
       DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL in .env (Neon connection string, see .env.example)}
-      ALLOWED_ORIGINS: http://localhost:5173
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-http://localhost:5173}
       KEMA_DEMO_AUTH: ${KEMA_DEMO_AUTH:-}
+      KEMA_ADMIN_USERNAME: ${KEMA_ADMIN_USERNAME:-}
+      KEMA_ADMIN_PASSWORD: ${KEMA_ADMIN_PASSWORD:-}
+      KEMA_ADMIN_DISPLAY_NAME: ${KEMA_ADMIN_DISPLAY_NAME:-Administrator}
+      EMBEDDING_PROVIDER: ${EMBEDDING_PROVIDER:-}
+      EMBEDDING_DIM: ${EMBEDDING_DIM:-1536}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       LLM_PROVIDER: ${LLM_PROVIDER:-}
       LLM_MODEL: ${LLM_MODEL:-}

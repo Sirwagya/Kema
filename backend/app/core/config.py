@@ -1,7 +1,7 @@
 from functools import lru_cache
 from pathlib import Path
 
-from pydantic import Field
+from pydantic import Field, field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 _BACKEND_ENV = Path(__file__).resolve().parents[2] / ".env"
@@ -32,6 +32,23 @@ class Settings(BaseSettings):
     # Seeded demo accounts (manager/staff/external). Set KEMA_DEMO_AUTH=0
     # on any real deployment so those logins stop working.
     demo_auth: bool = Field(default=True, alias="KEMA_DEMO_AUTH")
+
+    # Optional first-boot Manager account (the only way to sign in once the
+    # seeded demo accounts are disabled). Created if missing; never overwritten.
+    admin_username: str = Field(default="", alias="KEMA_ADMIN_USERNAME")
+    admin_password: str = Field(default="", alias="KEMA_ADMIN_PASSWORD")
+    admin_display_name: str = Field(default="Administrator", alias="KEMA_ADMIN_DISPLAY_NAME")
+
+    @field_validator("database_url")
+    @classmethod
+    def _driver_url(cls, v: str) -> str:
+        """Neon, Railway and Heroku hand out postgres:// or postgresql:// URLs;
+        SQLAlchemy needs the psycopg 3 driver spelled out."""
+        v = v.strip()
+        for prefix in ("postgres://", "postgresql://"):
+            if v.startswith(prefix):
+                return "postgresql+psycopg://" + v[len(prefix):]
+        return v
 
     @property
     def origins(self) -> list[str]:
