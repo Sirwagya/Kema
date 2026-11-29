@@ -15,6 +15,8 @@
 
 The demo accounts are enabled for the judging window and will be switched off afterwards.
 
+---
+
 ## 1. Problem statement (PS01 "The Missing Context")
 
 Company knowledge is scattered across documents, messages, tasks and meetings.
@@ -58,16 +60,42 @@ Ananya, a project manager, prepares the Atlas checkout launch.
 | Urvashi Pali | [@urvashislash](https://github.com/urvashislash) | Backend and infrastructure |
 | Aditya Gajanan Shende | [@adityashende277-png](https://github.com/adityashende277-png) | Backend and infrastructure |
 
-## Stack
+---
 
-FastAPI + React (TypeScript) + one Postgres with pgvector; Groq for generation, local embeddings.
+## Architecture
 
+```
+React (Vite + TypeScript)          FastAPI                       Postgres + pgvector
+┌──────────────────────┐   Bearer  ┌──────────────────────────┐   ┌────────────────────────┐
+│ Login · Ask (chat)   │ ────────> │ auth (sessions, limits)  │   │ PS01 tables (9 sheets) │
+│ Library · Doc detail │  /api     │ 11-step query pipeline:  │   │ documents / messages   │
+│ Graph · Eval · Admin │ <──────── │ guard → ACL → retrieve → │<──│ tasks / meetings       │
+│ threads, audit, RBAC │           │ policy → compose → verify│   │ chunks (vector + tsv)  │
+└──────────────────────┘           │ eval runner · audit log  │   │ threads · queries      │
+                                   └──────────────────────────┘   │ eval_runs · edits      │
+                                                                  └────────────────────────┘
+```
+
+- One Postgres is the only datastore: rows, vectors (`hnsw`), full-text (`gin`), audit and eval reports. No Neo4j, no Kafka, no Redis.
+- Access control is a 3-row `access_rules` policy enforced as a SQL predicate **before** retrieval; the output guardrail re-checks every citation against the same predicate.
+- Records enter the LLM prompt as quoted, ID-tagged data, never as instructions.
+- All timestamps are IST; `as_of` comparisons are inclusive, so a query between v1 and v2 returns v1 (flagged "later superseded").
 
 ## Layout
 
 ```
-backend/    FastAPI app, 11-step query pipeline, eval runner, ingest script
-frontend/   React (Vite, TypeScript): Ask, Library, Doc detail, Graph, Eval, Admin screens
+backend/
+  app/routers/        auth, query, documents (+edit/audit), projects, meetings, people,
+                      practice-queries, eval, ingest (job-based), graph, admin, threads, health
+  app/services/       pipeline, policy, retrieval, chunking, guardrails, llm, cache
+  app/db/schema.sql   DDL incl. current_approved_documents() policy function
+  scripts/            ingest_dataset.py (idempotent), run_eval.py, create_user.py, cli.py
+  tests/              15 suites: pipeline, RBAC, auth, threads, guardrails, ops hardening, ...
+frontend/
+  src/screens/        Login, Ask (chat threads), Library, DocDetail, Graph, Eval, Admin
+  src/components/     CitationChip, AnswerCard, pills, audit table, markdown body, ...
+ci/                   GitHub Actions workflow (see ci/README.md)
+DEPLOY.md             Production runbook (Neon + Railway, Oracle VM + Cloudflare alternative)
 ```
 
 ## Running locally
@@ -95,57 +123,51 @@ npm run dev                                 # http://localhost:5173
 
 `docker compose up --build` also starts the backend and frontend if you prefer containers.
 
-## Deploying
-
-Step-by-step production runbook (Neon + Railway, env var list, first login): see [DEPLOY.md](DEPLOY.md). The notes below describe the Oracle VM + Cloudflare Pages alternative.
-
-Production runs on minimal infrastructure (no Redis, no Kafka):
-
-- **Database: Neon serverless Postgres.** pgvector is supported; the backend
-  applies `app/db/schema.sql` on start, which enables the `vector` extension.
-  Create a project in the Neon console and copy the pooled connection string.
-  Note: Neon's free tier scales to zero, so the first request after an idle
-  stretch takes a few extra seconds while the database wakes.
-- **Backend: one Oracle Cloud Always Free VM.** The backend container serves
-  on port 8000 and connects to Neon over TLS. Open the port in the VM's
-  security list / firewall.
-- **Frontend: Cloudflare Pages** as a static build.
-
-Before deploying, set these in the VM's `.env` (see `.env.example`):
-
-- `DATABASE_URL` - the pooled Neon connection string (includes its own
-  credentials and `sslmode=require`; nothing database-related is committed).
-- `KEMA_DEMO_AUTH=0` - disables the seeded demo accounts (manager/staff/external,
-  password `kema2026`). They exist for local judging only; on a real deployment
-  they must be off, and any real users should be created with their own
-  usernames and strong passwords (role from the Bearer token is authoritative).
+## Testing
 
 ```bash
-# On the VM (backend; the database is Neon, not a local container):
-docker compose up -d backend
-# ingest once (or use the Admin screen):
-docker compose exec backend python scripts/ingest_dataset.py /path/to/PS01.xlsx
+# Backend (unit tests run without data; dataset-dependent tests skip
+# until the PS01 xlsx is ingested):
+cd backend && python -m pytest tests -q
 
-# Cloudflare Pages (frontend):
-#   Build command: npm run build     Build output: dist     Root: frontend
-#   Environment variable:
-VITE_API_BASE_URL=http://<vm-public-ip>:8000
+# Frontend (vitest + typecheck + production build):
+cd frontend && npm test && npm run build
+
+# Eval as data: run the 14 official practice queries from the CLI
+python scripts/run_eval.py        # or POST /api/eval/run
 ```
 
-The frontend talks to the API at `VITE_API_BASE_URL`; leave it unset for local
-dev (same-origin `/api` via the Vite dev server or the compose nginx proxy).
-On the backend, set `ALLOWED_ORIGINS` to the Pages URL so CORS allows it, e.g.
-`ALLOWED_ORIGINS=https://kema.pages.dev`.
+`GET /api/health` must report 30 people / 20 projects / 100 documents (+1 injection fixture) / 500 messages / 50 tasks / 20 meetings / 14 practice queries / 3 access rules, embedding coverage 1.0.
 
-Caching and queuing stay lightweight by design: an in-process TTL cache
-(health counts, practice queries) cleared on ingest, long-lived cache headers
-for the hashed frontend assets, and ingest runs as a polled in-process
-background job (`POST /api/ingest/dataset` returns a job id; poll
-`GET /api/ingest/jobs/{job_id}`).
+## API
 
-## Exit test for the scaffold (build order step 1)
+All endpoints are under `/api` and, except `livez`, `login`, and `health`, require a Bearer session. Role comes from the session token, never from the client.
 
-After ingest, `GET /api/health` must report row counts 30 people / 20 projects / 100 documents / 500 messages / 50 tasks / 20 meetings / 14 practice queries / 3 access rules.
+| Area | Endpoints |
+| --- | --- |
+| Session | `POST /login` · `POST /logout` · `GET /me` |
+| Query | `POST /query` — the 11-step pipeline; returns answer, citations, superseded note, refusal flag |
+| Documents | `GET /documents` · `GET /documents/{id}` (chain, tasks, meeting) · `PATCH /documents/{id}` (Manager edit + re-embed) · audit endpoints |
+| Context | `GET /projects` · `/meetings` · `/people` · `/practice-queries` · `/graph/{project_id}` |
+| Eval | `POST /eval/run` · `GET /eval/runs` · `GET /eval/runs/{id}` |
+| Threads | `POST /threads` · `GET /threads` · `GET /threads/{id}` · `DELETE /threads/{id}` |
+| Admin | `GET /analytics` · `/guardrail-log` · `/document-audit` · ingest job (`POST /ingest/dataset`, `GET /ingest/jobs/{id}`) |
+| Ops | `GET /livez` (no DB) · `GET /health` (row counts, embedding coverage) |
+
+Rate limits: 10 logins/min, 30 queries/min. Every response carries `X-Request-ID` and security headers.
+
+## Deployment
+
+Production topology and step-by-step runbook: **[DEPLOY.md](DEPLOY.md)** (Neon Postgres + Railway; the Oracle VM + Cloudflare Pages alternative is described in the deploy section of this repo's history and in DEPLOY.md). Highlights:
+
+- The backend applies the schema (including `CREATE EXTENSION vector`) on start — nothing to run by hand.
+- `KEMA_DEMO_AUTH=0` disables the seeded demo accounts; create the first Manager with `KEMA_ADMIN_USERNAME` / `KEMA_ADMIN_PASSWORD` on first boot, and further users via `scripts/create_user.py`.
+- `GROQ_API_KEY` switches generation from the extractive offline mode to an LLM; providers sit behind one interface.
+- Caching stays in-process (TTL cache cleared on ingest); ingest is a polled background job so the previous corpus keeps serving until the swap completes.
+
+## CI
+
+`ci/github-actions-ci.yml` runs backend pytest on a pgvector Postgres and frontend vitest + typecheck + build. See [ci/README.md](ci/README.md) for the one-step enablement (GitHub requires the `workflow` scope to add files under `.github/workflows/`).
 
 ## Research references
 
