@@ -50,8 +50,8 @@ Ananya, a project manager, prepares the Atlas checkout launch.
 
 | Member | GitHub | Area |
 | --- | --- | --- |
-| Hardik _(surname TBD)_ | [@hardikswami194-blip](https://github.com/hardikswami194-blip) | UI |
-| Saksham _(surname TBD)_ | [@SAIMPACT](https://github.com/SAIMPACT) | UI |
+| Hardik Swami | [@hardikswami194-blip](https://github.com/hardikswami194-blip) | UI |
+| Saksham Agarwal | [@SAIMPACT](https://github.com/SAIMPACT) | UI |
 | Urvashi Pali | [@urvashislash](https://github.com/urvashislash) | Backend and infrastructure |
 | Aditya Gajanan Shende | [@adityashende277-png](https://github.com/adityashende277-png) | Backend and infrastructure |
 
