@@ -1,5 +1,7 @@
 # Kema — The Missing Context
 
+**Team Kasukabe Defence Group**
+
 **INNOVEDAM 2026 · PS01.** A role-aware knowledge assistant that returns the current approved answer, the reason it changed, and the exact records it came from.
 
 **Live demo:** https://kema-frontend.onrender.com
@@ -46,10 +48,11 @@ Ananya, a project manager, prepares the Atlas checkout launch.
 5. Sign out, sign in as `external`, ask for restricted Ember mobile records: a clean refusal with no hint the records exist.
 6. As manager, open Admin (usage analytics, audit, guardrail log) and Eval ("Run all 14 practice queries": 14/14).
 
-## Team
+## Team: Kasukabe Defence Group
 
 | Member | GitHub | Area |
 | --- | --- | --- |
+| Sirwagya Shekhar | [@Sirwagya](https://github.com/Sirwagya) | Project lead |
 | Hardik Swami | [@hardikswami194-blip](https://github.com/hardikswami194-blip) | UI |
 | Saksham Agarwal | [@SAIMPACT](https://github.com/SAIMPACT) | UI |
 | Urvashi Pali | [@urvashislash](https://github.com/urvashislash) | Backend and infrastructure |
