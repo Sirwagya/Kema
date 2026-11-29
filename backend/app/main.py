@@ -101,7 +101,7 @@ def warn_on_unsafe_config() -> None:
     if all("localhost" in o or "127.0.0.1" in o for o in s.origins):
         log.warning("ALLOWED_ORIGINS only allows localhost; set it to the deployed frontend origin if the frontend is on another origin.")
     if s.resolved_provider == "local":
-        log.warning("LLM provider is 'local' (deterministic extractive mode); set GEMINI_API_KEY for generated answers.")
+        log.warning("LLM provider is 'local' (deterministic extractive mode); set GROQ_API_KEY for generated answers.")
 
 
 for router in (
