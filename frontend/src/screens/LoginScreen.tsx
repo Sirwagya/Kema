@@ -1,13 +1,12 @@
 import { useState, type FormEvent } from 'react'
 import { api } from '../api/client'
 import { useRole } from '../context/RoleContext'
-import { Globe } from '../components/Globe'
 import type { ViewerRole } from '../types'
 
-const DEMO_ACCOUNTS: Array<{ username: string; name: string; role: ViewerRole; blurb: string }> = [
-  { username: 'manager', name: 'Ananya Iyer', role: 'Manager', blurb: 'Full & restricted corpus access' },
-  { username: 'staff', name: 'Rahul Verma', role: 'Staff', blurb: 'Internal employee access' },
-  { username: 'external', name: 'Priya Nair', role: 'External', blurb: 'Guest · zero corpus access' },
+const DEMO_ACCOUNTS: Array<{ username: string; role: ViewerRole }> = [
+  { username: 'staff', role: 'Staff' },
+  { username: 'manager', role: 'Manager' },
+  { username: 'external', role: 'External' },
 ]
 const DEMO_PASSWORD = 'kema2026'
 
@@ -18,8 +17,8 @@ export function LoginScreen() {
   const [error, setError] = useState<string | null>(null)
   const [loading, setLoading] = useState(false)
 
-  const submit = async (e?: FormEvent) => {
-    e?.preventDefault()
+  const submit = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault()
     if (!username.trim() || !password || loading) return
     setLoading(true)
     setError(null)
@@ -38,66 +37,75 @@ export function LoginScreen() {
     }
   }
 
-  const fill = (u: string) => {
-    setUsername(u)
+  const fill = (demoUsername: string) => {
+    setUsername(demoUsername)
     setPassword(DEMO_PASSWORD)
     setError(null)
   }
 
   return (
-    <div className="login-wrap">
+    <main className="login-wrap">
       <div className="login-card">
-        <div className="login-hero">
-          <Globe size={120} />
-        </div>
-        <div className="brand-row login-brand">
-          <span className="brand-mark">K</span>
-          <span className="brand-name">Kema</span>
-        </div>
-        <p className="muted login-sub">
-          Cited, as-of, role-aware answers over your connected project knowledge.
-        </p>
-
-        <form className="login-form" onSubmit={(e) => void submit(e)}>
-          <input
-            value={username}
-            onChange={(e) => setUsername(e.target.value)}
-            placeholder="Username"
-            autoComplete="username"
-            autoFocus
-          />
-          <input
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            placeholder="Password"
-            autoComplete="current-password"
-          />
-          {error && <p className="error login-error">{error}</p>}
-          <button type="submit" className="primary login-submit" disabled={loading || !username.trim() || !password}>
-            {loading ? 'Signing in…' : 'Sign in'}
-          </button>
-        </form>
-
-        <div className="demo-creds">
-          <div className="sidebar-section-label">Demo access · password {DEMO_PASSWORD}</div>
-          <div className="demo-cred-grid">
-            {DEMO_ACCOUNTS.map((a) => (
-              <button
-                key={a.username}
-                type="button"
-                className="demo-cred"
-                onClick={() => fill(a.username)}
-              >
-                <span className="demo-cred-role">{a.role}</span>
-                <span className="demo-cred-name">{a.name}</span>
-                <span className="demo-cred-user">{a.username}</span>
-                <span className="demo-cred-blurb">{a.blurb}</span>
-              </button>
-            ))}
+        <section className="login-roles" aria-labelledby="login-roles-title">
+          <div className="brand-row login-brand">
+            <span className="brand-mark" aria-hidden="true">K</span>
+            <span className="brand-name">Kema</span>
           </div>
-        </div>
+          <div className="login-role-list">
+            <h2 id="login-roles-title">Choose a demo account</h2>
+            <div className="login-role-options" role="group" aria-labelledby="login-roles-title">
+              {DEMO_ACCOUNTS.map((account) => (
+                <button
+                  key={account.username}
+                  type="button"
+                  className="login-role"
+                  aria-pressed={username === account.username && password === DEMO_PASSWORD}
+                  disabled={loading}
+                  onClick={() => fill(account.username)}
+                >
+                  {account.role}
+                  <span className="login-role-indicator" aria-hidden="true" />
+                </button>
+              ))}
+            </div>
+          </div>
+        </section>
+
+        <section className="login-panel" aria-labelledby="login-title">
+          <form className="login-form" onSubmit={(e) => void submit(e)}>
+            <h1 id="login-title">Sign in to Kema</h1>
+            <label className="login-field">
+              ID
+              <input
+                name="username"
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                autoComplete="username"
+                autoCapitalize="none"
+                spellCheck={false}
+                readOnly={loading}
+                required
+              />
+            </label>
+            <label className="login-field">
+              Password
+              <input
+                name="password"
+                type="password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                autoComplete="current-password"
+                readOnly={loading}
+                required
+              />
+            </label>
+            {error && <p className="error login-error" role="alert">{error}</p>}
+            <button type="submit" className="login-submit" disabled={loading || !username.trim() || !password}>
+              {loading ? 'Signing in…' : 'Sign in'}
+            </button>
+          </form>
+        </section>
       </div>
-    </div>
+    </main>
   )
 }
